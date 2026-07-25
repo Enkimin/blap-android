@@ -39,6 +39,11 @@ class SpaceFiltersPresenter(
 
         var selectionMode by remember { mutableStateOf<SelectionMode>(SelectionMode.Unselected) }
 
+        // Blap: direct selection from the space rail, valid in any state; null = Home.
+        fun blapSelect(filter: SpaceServiceFilter?) {
+            selectionMode = if (filter == null) SelectionMode.Unselected else SelectionMode.Selected(filter)
+        }
+
         fun handleUnselectedEvent(event: SpaceFiltersEvent.Unselected) {
             when (event) {
                 SpaceFiltersEvent.Unselected.ShowFilters -> {
@@ -69,6 +74,8 @@ class SpaceFiltersPresenter(
         return when (val mode = selectionMode) {
             SelectionMode.Unselected -> SpaceFiltersState.Unselected(
                 eventSink = ::handleUnselectedEvent,
+                availableFilters = availableFilters,
+                onBlapSelect = ::blapSelect,
             )
             SelectionMode.Selecting -> {
                 val searchQuery = rememberTextFieldState()
@@ -76,6 +83,7 @@ class SpaceFiltersPresenter(
                     availableFilters = availableFilters,
                     searchQuery = searchQuery,
                     eventSink = ::handleSelectingEvent,
+                    onBlapSelect = ::blapSelect,
                 )
             }
             is SelectionMode.Selected -> {
@@ -93,6 +101,8 @@ class SpaceFiltersPresenter(
                 SpaceFiltersState.Selected(
                     selectedFilter = selectedFilter,
                     eventSink = ::handleSelectedEvent,
+                    availableFilters = availableFilters,
+                    onBlapSelect = ::blapSelect,
                 )
             }
         }

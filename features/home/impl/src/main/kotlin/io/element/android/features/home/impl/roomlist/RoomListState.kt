@@ -74,5 +74,8 @@ sealed interface RoomListContentState {
         val showUnreadCount: Boolean,
         val summaries: ImmutableList<RoomListRoomSummary>,
         val seenRoomInvites: ImmutableSet<RoomId>,
+        // Blap: Discord-style sections
+        val blapVoiceRoomIds: ImmutableSet<RoomId>,
+        val blapCollapsedSections: ImmutableSet<String>,
     ) : RoomListContentState
 }

@@ -16,6 +16,7 @@ import io.element.android.features.messages.impl.timeline.factories.event.Timeli
 import io.element.android.features.messages.impl.timeline.factories.virtual.TimelineItemVirtualFactory
 import io.element.android.features.messages.impl.timeline.groups.TimelineItemGrouper
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemRtcNotificationContent
 import io.element.android.libraries.androidutils.diff.DiffCacheUpdater
 import io.element.android.libraries.androidutils.diff.MutableListDiffCache
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
@@ -98,7 +99,11 @@ class TimelineItemsFactory(
                 newTimelineItemStates.add(updatedItem)
             }
         }
-        val result = timelineItemGrouper.group(newTimelineItemStates).toImmutableList()
+        // Blap: hide RTC notification ("call started") pings, like the desktop client does.
+        val visibleTimelineItemStates = newTimelineItemStates.filterNot {
+            it is TimelineItem.Event && it.content is TimelineItemRtcNotificationContent
+        }
+        val result = timelineItemGrouper.group(visibleTimelineItemStates).toImmutableList()
         this._timelineItems.emit(result)
     }
 

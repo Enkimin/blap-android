@@ -23,6 +23,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -51,6 +53,20 @@ import io.element.android.libraries.matrix.ui.media.contentvalidation.NotFoundCo
 import io.element.android.libraries.matrix.ui.messages.sender.SenderName
 import io.element.android.libraries.matrix.ui.messages.sender.SenderNameMode
 import io.element.android.libraries.ui.strings.CommonStrings
+
+/**
+ * Blap: reply quotes render as a soft card with an accent left edge, matching the desktop
+ * client's restyle (`_yap.pcss` reply-quote block).
+ */
+@Composable
+private fun Modifier.blapReplyCard(): Modifier {
+    val accent = ElementTheme.colors.bgAccentRest
+    return this
+        .clip(RoundedCornerShape(8.dp))
+        .background(ElementTheme.colors.bgCanvasDefault)
+        .drawBehind { drawRect(color = accent, size = Size(3.dp.toPx(), size.height)) }
+        .padding(start = 4.dp, top = 4.dp, bottom = 4.dp)
+}
 
 /**
  * https://www.figma.com/design/G1xy0HDZKJf5TCRFmKb5d5/Compound-Android-Components?node-id=2019-6286
@@ -98,7 +114,7 @@ private fun ReplyToReadyContent(
     }
     Row(
         modifier
-            .background(ElementTheme.colors.bgCanvasDefault)
+            .blapReplyCard()
             .padding(paddings)
     ) {
         if (metadata is InReplyToMetadata.Thumbnail) {
@@ -138,7 +154,7 @@ private fun ReplyToLoadingContent(
     val paddings = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
     Row(
         modifier
-            .background(ElementTheme.colors.bgCanvasDefault)
+            .blapReplyCard()
             .padding(paddings)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -157,7 +173,7 @@ private fun ReplyToErrorContent(
     val paddings = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
     Row(
         modifier
-            .background(ElementTheme.colors.bgCanvasDefault)
+            .blapReplyCard()
             .padding(paddings)
     ) {
         Text(

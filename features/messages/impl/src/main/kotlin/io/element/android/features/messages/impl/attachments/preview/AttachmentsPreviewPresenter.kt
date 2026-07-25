@@ -115,6 +115,9 @@ class AttachmentsPreviewPresenter(
 
         var currentIndex by remember { mutableIntStateOf(0) }
 
+        // Blap: send media as a spoiler (SPOILER_ filename convention)
+        var blapSpoiler by remember { mutableStateOf(false) }
+
         var attachmentsAndEdits by remember {
             mutableStateOf(
                 attachments.map {
@@ -255,6 +258,8 @@ class AttachmentsPreviewPresenter(
 
                         // Wait until the media is ready to be uploaded
                         val allMediaUploadInfos = observableSendState.firstInstanceOf<SendActionState.Sending.ReadyToUpload>().mediaInfos
+                            // Blap: spoiler media is renamed to SPOILER_<name> before upload
+                            .map { if (blapSpoiler) it.blapMarkAsSpoiler() else it }
 
                         // Pre-processing is done, send the attachment
                         val caption = markdownTextEditorState.getMessageMarkdown(permalinkBuilder)
@@ -410,6 +415,9 @@ class AttachmentsPreviewPresenter(
                 is AttachmentsPreviewEvent.SetCurrentCarouselIndex -> {
                     currentIndex = event.index
                 }
+                AttachmentsPreviewEvent.ToggleBlapSpoiler -> {
+                    blapSpoiler = !blapSpoiler
+                }
             }
         }
 
@@ -424,6 +432,7 @@ class AttachmentsPreviewPresenter(
             mediaOptimizationSelectorState = mediaOptimizationSelectorStates[currentIndex],
             displayFileTooLargeError = displayFileTooLargeError,
             currentIndex = currentIndex,
+            blapSpoiler = blapSpoiler,
             eventSink = ::handleEvent,
         )
     }

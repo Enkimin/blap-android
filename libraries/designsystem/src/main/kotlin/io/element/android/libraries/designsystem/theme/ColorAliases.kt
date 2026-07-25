@@ -41,12 +41,14 @@ val SemanticColors.placeholderBackground
 // This color is not present in Semantic color, so put hard-coded value for now
 @OptIn(CoreColorToken::class)
 val SemanticColors.messageFromMeBackground
-    get() = if (isLight) LightColorTokens.colorGray400 else DarkColorTokens.colorGray500
+    // Blap: muted-purple own-bubble on the dark theme (desktop has no bubbles; tone sits between composer and accent)
+    get() = if (isLight) LightColorTokens.colorGray400 else Color(0xff383150)
 
 // This color is not present in Semantic color, so put hard-coded value for now
 @OptIn(CoreColorToken::class)
 val SemanticColors.messageFromOtherBackground
-    get() = if (isLight) LightColorTokens.colorGray300 else DarkColorTokens.colorGray400
+    // Blap: desktop composer surface tone
+    get() = if (isLight) LightColorTokens.colorGray300 else Color(0xff2a2735)
 
 // This color is not present in Semantic color, so put hard-coded value for now
 @OptIn(CoreColorToken::class)

@@ -29,6 +29,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -175,6 +176,16 @@ fun AttachmentsPreviewView(
                         )
                     },
                     actions = {
+                        // Blap: mark the media as a spoiler (blurred until tapped, everywhere)
+                        IconButton(
+                            onClick = { state.eventSink(AttachmentsPreviewEvent.ToggleBlapSpoiler) },
+                        ) {
+                            Icon(
+                                imageVector = if (state.blapSpoiler) CompoundIcons.VisibilityOff() else CompoundIcons.VisibilityOn(),
+                                contentDescription = "Spoiler",
+                                tint = if (state.blapSpoiler) ElementTheme.colors.iconAccentPrimary else LocalContentColor.current,
+                            )
+                        }
                         if (state.canEditImage && canShowEditAction) {
                             IconButton(
                                 onClick = ::postOpenImageEditor,

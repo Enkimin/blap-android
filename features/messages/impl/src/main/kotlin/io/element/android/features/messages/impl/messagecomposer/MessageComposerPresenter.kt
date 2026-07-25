@@ -784,6 +784,16 @@ class MessageComposerPresenter(
         richTextEditorState: RichTextEditorState,
         withMentions: Boolean,
     ): Message {
+        return currentComposerMessageInternal(markdownTextEditorState, richTextEditorState, withMentions)
+            // Blap: Discord-style ||spoiler|| syntax
+            .blapApplySpoilerSyntax()
+    }
+
+    private fun currentComposerMessageInternal(
+        markdownTextEditorState: MarkdownTextEditorState,
+        richTextEditorState: RichTextEditorState,
+        withMentions: Boolean,
+    ): Message {
         return if (showTextFormatting) {
             val html = richTextEditorState.messageHtml
             val markdown = richTextEditorState.messageMarkdown

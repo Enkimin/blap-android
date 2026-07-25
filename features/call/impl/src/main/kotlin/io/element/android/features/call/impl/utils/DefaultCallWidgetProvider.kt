@@ -59,6 +59,9 @@ class DefaultCallWidgetProvider(
             languageTag = languageTag,
             theme = theme,
         ).getOrThrow()
+            // Blap: join calls with the camera off (Discord-style). Our EC fork reads this
+            // flag from the URL hash (`#?…`), which is where the Rust SDK puts widget params.
+            .let { url -> if ("#" in url) "$url&blapVideoMuted=true" else "$url#?blapVideoMuted=true" }
 
         val driver = room.getWidgetDriver(widgetSettings).getOrThrow()
 

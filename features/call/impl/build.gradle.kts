@@ -85,7 +85,9 @@ dependencies {
     implementation(libs.androidx.webkit)
     implementation(libs.coil.compose)
     implementation(libs.serialization.json)
-    implementation(libs.element.call.embedded)
+    // Blap: the stock element-call-embedded AAR is replaced by our EC fork's dist,
+    // vendored under src/main/assets/element-call/ (same layout the AAR provided).
+    // implementation(libs.element.call.embedded)
     api(projects.features.call.api)
 
     testCommonDependencies(libs, true)

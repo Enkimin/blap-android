@@ -12,6 +12,7 @@ import androidx.compose.runtime.Immutable
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.spaces.SpaceServiceFilter
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 
 @Immutable
@@ -20,12 +21,16 @@ sealed interface SpaceFiltersState {
 
     data class Unselected(
         val eventSink: (SpaceFiltersEvent.Unselected) -> Unit,
+        // Blap: the space rail needs the list and direct selection in every state
+        val availableFilters: ImmutableList<SpaceServiceFilter> = persistentListOf(),
+        val onBlapSelect: (SpaceServiceFilter?) -> Unit = {},
     ) : SpaceFiltersState
 
     data class Selecting(
         val availableFilters: ImmutableList<SpaceServiceFilter>,
         val searchQuery: TextFieldState,
         val eventSink: (SpaceFiltersEvent.Selecting) -> Unit,
+        val onBlapSelect: (SpaceServiceFilter?) -> Unit = {},
     ) : SpaceFiltersState {
         val visibleFilters: ImmutableList<SpaceServiceFilter>
             get() {
@@ -41,8 +46,28 @@ sealed interface SpaceFiltersState {
     data class Selected(
         val selectedFilter: SpaceServiceFilter,
         val eventSink: (SpaceFiltersEvent.Selected) -> Unit,
+        val availableFilters: ImmutableList<SpaceServiceFilter> = persistentListOf(),
+        val onBlapSelect: (SpaceServiceFilter?) -> Unit = {},
     ) : SpaceFiltersState
 }
+
+/** Blap: space-rail data shared by all active states. */
+val SpaceFiltersState.blapAvailableFilters: ImmutableList<SpaceServiceFilter>
+    get() = when (this) {
+        is SpaceFiltersState.Unselected -> availableFilters
+        is SpaceFiltersState.Selecting -> availableFilters
+        is SpaceFiltersState.Selected -> availableFilters
+        SpaceFiltersState.Disabled -> persistentListOf()
+    }
+
+/** Blap: direct selection for the space rail; null selects Home (all chats). */
+val SpaceFiltersState.blapOnSelect: (SpaceServiceFilter?) -> Unit
+    get() = when (this) {
+        is SpaceFiltersState.Unselected -> onBlapSelect
+        is SpaceFiltersState.Selecting -> onBlapSelect
+        is SpaceFiltersState.Selected -> onBlapSelect
+        SpaceFiltersState.Disabled -> { _ -> }
+    }
 
 fun SpaceFiltersState.selectedFilter(): SpaceServiceFilter? {
     return when (this) {

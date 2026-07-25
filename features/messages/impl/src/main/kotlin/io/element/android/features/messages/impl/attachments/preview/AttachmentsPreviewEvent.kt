@@ -24,4 +24,7 @@ sealed interface AttachmentsPreviewEvent {
     data class UpdateImageCropRect(val cropRect: NormalizedCropRect) : AttachmentsPreviewEvent
     data object ClearImageEditError : AttachmentsPreviewEvent
     data class SetCurrentCarouselIndex(val index: Int) : AttachmentsPreviewEvent
+
+    // Blap: mark outgoing media as a spoiler (SPOILER_ filename convention)
+    data object ToggleBlapSpoiler : AttachmentsPreviewEvent
 }

@@ -276,6 +276,10 @@ dependencies {
     if (ModulesConfig.pushProvidersConfig.includeUnifiedPush) {
         implementation(projects.libraries.pushproviders.unifiedpush)
     }
+    // Blap: built-in ntfy push provider (no Google, no external distributor app)
+    implementation(projects.libraries.pushproviders.ntfy)
+    // Blap: proactive battery-optimization prompt (ntfy websocket needs the Doze exemption)
+    implementation(projects.libraries.push.impl)
 
     implementation(libs.appyx.core)
     implementation(libs.androidx.splash)

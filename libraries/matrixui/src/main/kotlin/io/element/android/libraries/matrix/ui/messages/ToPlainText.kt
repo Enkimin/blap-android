@@ -97,6 +97,10 @@ private class PlainTextNodeVisitor : NodeVisitor {
         } else if (node is Element && node.tagName() == FALLBACK_REPLY_NODE_TAG) {
             // Remove the fallback reply node and its contents so they aren't added to the plain text message
             node.remove()
+        } else if (node is Element && node.hasAttr("data-mx-spoiler")) {
+            // Blap: never leak spoiler text into plain-text surfaces (notifications, reply and room-list previews)
+            node.empty()
+            builder.append("███")
         } else if (node is Element && node.isBlock && builder.lastOrNull() != '\n') {
             builder.append("\n")
         }

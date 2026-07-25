@@ -30,19 +30,13 @@ android {
         )
         buildConfigFieldStr(
             name = "BUG_REPORT_URL",
-            value = if (isEnterpriseBuild) {
-                BuildTimeConfig.BUG_REPORT_URL ?: ""
-            } else {
-                "https://rageshakes.element.io/api/submit"
-            },
+            // Blap: no rageshake server — empty URL hides the "Report a problem" feature
+            // instead of sending reports to Element's endpoint.
+            value = BuildTimeConfig.BUG_REPORT_URL ?: "",
         )
         buildConfigFieldStr(
             name = "BUG_REPORT_APP_NAME",
-            value = if (isEnterpriseBuild) {
-                BuildTimeConfig.BUG_REPORT_APP_NAME ?: ""
-            } else {
-                "element-x-android"
-            },
+            value = BuildTimeConfig.BUG_REPORT_APP_NAME ?: "",
         )
     }
 }

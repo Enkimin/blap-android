@@ -8,6 +8,7 @@
 
 package io.element.android.features.home.impl.roomlist
 
+import android.content.SharedPreferences
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -23,6 +24,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.core.content.edit
 import dev.zacsweers.metro.Inject
 import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.features.announcement.api.Announcement
@@ -52,6 +54,7 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.encryption.RecoveryState
 import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
+import io.element.android.libraries.matrix.api.spaces.loadAllIncrementally
 import io.element.android.libraries.matrix.ui.safety.rememberHideInvitesAvatar
 import io.element.android.libraries.push.api.battery.BatteryOptimizationState
 import io.element.android.services.analytics.api.AnalyticsService
@@ -86,6 +89,7 @@ class RoomListPresenter(
     private val coldStartWatcher: AnalyticsColdStartWatcher,
     private val spaceFiltersPresenter: Presenter<SpaceFiltersState>,
     private val featureFlagService: FeatureFlagService,
+    private val sharedPreferences: SharedPreferences,
 ) : Presenter<RoomListState> {
     private val encryptionService = client.encryptionService
 
@@ -100,6 +104,39 @@ class RoomListPresenter(
 
         LaunchedEffect(Unit) {
             roomListDataSource.launchIn(this)
+        }
+
+        // Blap: discover which rooms are voice channels (Element video rooms) via the selected
+        // space's child list — room type is only exposed on SpaceRoom, not RoomInfo. Ids are
+        // remembered cumulatively so they stay known when switching back to "All chats".
+        val selectedSpaceId = spaceFiltersState.selectedFilter()?.spaceRoom?.roomId
+        // Persisted so voice rooms stay classified across app restarts, not just space visits.
+        var blapVoiceRoomIds by remember {
+            mutableStateOf(
+                sharedPreferences.getStringSet(BLAP_VOICE_ROOMS_KEY, null).orEmpty().map { RoomId(it) }.toSet()
+            )
+        }
+        LaunchedEffect(selectedSpaceId) {
+            if (selectedSpaceId == null) return@LaunchedEffect
+            val spaceRoomList = client.spaceService.spaceRoomList(selectedSpaceId)
+            try {
+                spaceRoomList.loadAllIncrementally(this)
+                spaceRoomList.spaceRoomsFlow.collect { spaceRooms ->
+                    val voiceIds = spaceRooms.filter { it.roomType.isBlapVoiceRoom() }.map { it.roomId }
+                    if (voiceIds.isNotEmpty() && !blapVoiceRoomIds.containsAll(voiceIds)) {
+                        blapVoiceRoomIds = blapVoiceRoomIds + voiceIds
+                        sharedPreferences.edit {
+                            putStringSet(BLAP_VOICE_ROOMS_KEY, blapVoiceRoomIds.map { it.value }.toSet())
+                        }
+                    }
+                }
+            } finally {
+                spaceRoomList.destroy()
+            }
+        }
+        // Blap: per-space section collapse state, persisted like desktop's localStorage key.
+        var blapCollapsedSections by remember(selectedSpaceId) {
+            mutableStateOf(sharedPreferences.getStringSet(blapCollapseKey(selectedSpaceId), null).orEmpty().toSet())
         }
 
         var securityBannerDismissed by rememberSaveable { mutableStateOf(false) }
@@ -150,6 +187,15 @@ class RoomListPresenter(
                 }
                 is RoomListEvent.ShowDeclineInviteMenu -> declineInviteMenu.value = RoomListState.DeclineInviteMenu.Shown(event.roomSummary)
                 RoomListEvent.HideDeclineInviteMenu -> declineInviteMenu.value = RoomListState.DeclineInviteMenu.Hidden
+                is RoomListEvent.BlapToggleSection -> {
+                    val key = event.section.key
+                    blapCollapsedSections = if (key in blapCollapsedSections) {
+                        blapCollapsedSections - key
+                    } else {
+                        blapCollapsedSections + key
+                    }
+                    sharedPreferences.edit { putStringSet(blapCollapseKey(selectedSpaceId), blapCollapsedSections) }
+                }
             }
         }
 
@@ -169,6 +215,8 @@ class RoomListPresenter(
             securityBannerDismissed,
             showNewNotificationSoundBanner,
             showUnreadCount,
+            blapVoiceRoomIds,
+            blapCollapsedSections,
         )
 
         return RoomListState(
@@ -221,11 +269,19 @@ class RoomListPresenter(
         return SecurityBannerState.None
     }
 
+    private fun blapCollapseKey(spaceId: RoomId?) = "blap_sections_collapsed_" + (spaceId?.value ?: "all")
+
+    private companion object {
+        const val BLAP_VOICE_ROOMS_KEY = "blap_voice_room_ids"
+    }
+
     @Composable
     private fun roomListContentState(
         securityBannerDismissed: Boolean,
         showNewNotificationSoundBanner: Boolean,
         showUnreadCount: Boolean,
+        blapVoiceRoomIds: Set<RoomId>,
+        blapCollapsedSections: Set<String>,
     ): RoomListContentState {
         val roomSummaries by produceState(initialValue = AsyncData.Loading()) {
             roomListDataSource.roomSummariesFlow.collect { value = AsyncData.Success(it) }
@@ -259,6 +315,8 @@ class RoomListPresenter(
                     batteryOptimizationState = batteryOptimizationPresenter.present(),
                     summaries = roomSummaries.dataOrNull().orEmpty().toImmutableList(),
                     seenRoomInvites = seenRoomInvites.toImmutableSet(),
+                    blapVoiceRoomIds = blapVoiceRoomIds.toImmutableSet(),
+                    blapCollapsedSections = blapCollapsedSections.toImmutableSet(),
                 )
             }
         }

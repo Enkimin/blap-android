@@ -14,6 +14,7 @@ import androidx.core.text.toSpannable
 import dev.zacsweers.metro.Inject
 import io.element.android.features.location.api.Location
 import io.element.android.features.messages.api.timeline.HtmlConverterProvider
+import io.element.android.features.messages.impl.timeline.components.event.BLAP_SPOILER_URL_PREFIX
 import io.element.android.features.messages.impl.timeline.model.event.AttachmentItem
 import io.element.android.features.messages.impl.timeline.model.event.GalleryItem
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemAttachmentsContent
@@ -430,6 +431,17 @@ class TimelineItemContentMessageFactory(
     }
 
     private fun parseHtml(document: Document): CharSequence? {
+        // Blap: MSC2010 spoilers survive sanitization as span[data-mx-spoiler]; the wysiwyg
+        // converter has no spoiler concept, so expose them as pseudo-links — the only span type
+        // whose taps reach the timeline — and let the render layer obscure them until tapped.
+        document.select("span[data-mx-spoiler]").forEachIndexed { index, element ->
+            element.removeAttr("data-mx-spoiler")
+            element.tagName("a")
+            element.attr("href", "$BLAP_SPOILER_URL_PREFIX$index")
+        }
+        // The wysiwyg converter has no span handling; unwrap the rest so it sees the same
+        // input as before spans were allowed through sanitization.
+        document.select("span").forEach { it.unwrap() }
         return htmlConverterProvider.provide()
             .fromDocumentToSpans(document)
             .let { textPillificationHelper.pillify(it) }

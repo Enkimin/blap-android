@@ -30,7 +30,7 @@ internal fun RoomAvatar(
             TombstonedRoomAvatar(
                 size = forcedAvatarSize ?: avatarData.size.dp,
                 modifier = modifier,
-                avatarShape = avatarType.avatarShape(),
+                avatarShape = avatarType.avatarShape(forcedAvatarSize ?: avatarData.size.dp),
                 contentDescription = contentDescription
             )
         }
@@ -38,7 +38,7 @@ internal fun RoomAvatar(
             InitialOrImageAvatar(
                 avatarData = avatarData,
                 hideAvatarImage = hideAvatarImage,
-                avatarShape = avatarType.avatarShape(),
+                avatarShape = avatarType.avatarShape(forcedAvatarSize ?: avatarData.size.dp),
                 forcedAvatarSize = forcedAvatarSize,
                 modifier = modifier,
                 contentDescription = contentDescription,

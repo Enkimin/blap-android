@@ -15,6 +15,7 @@
 @file:Suppress("all")
 package io.element.android.compound.tokens.generated
 
+import androidx.compose.ui.graphics.Color
 import io.element.android.compound.annotations.CoreColorToken
 import io.element.android.compound.tokens.generated.internal.DarkColorTokens
 
@@ -43,9 +44,10 @@ val compoundColorsDark = SemanticColors(
     bgBadgeInfo = DarkColorTokens.colorBlue400,
     bgBadgePrimary = DarkColorTokens.colorGray1400,
     bgBadgeSecondary = DarkColorTokens.colorGray400,
-    bgCanvasDefault = DarkColorTokens.colorThemeBg,
-    bgCanvasDefaultLevel1 = DarkColorTokens.colorGray300,
-    bgCanvasDisabled = DarkColorTokens.colorGray200,
+    // Blap surfaces (from desktop _yap.pcss): main pane lighter than sidebars.
+    bgCanvasDefault = Color(0xff201e29),
+    bgCanvasDefaultLevel1 = Color(0xff2a2735),
+    bgCanvasDisabled = Color(0xff1a1922),
     bgCriticalHovered = DarkColorTokens.colorRed1000,
     bgCriticalPrimary = DarkColorTokens.colorRed900,
     bgCriticalSubtle = DarkColorTokens.colorRed200,
@@ -57,9 +59,9 @@ val compoundColorsDark = SemanticColors(
     bgDecorative5 = DarkColorTokens.colorPink300,
     bgDecorative6 = DarkColorTokens.colorOrange300,
     bgInfoSubtle = DarkColorTokens.colorBlue200,
-    bgSubtlePrimary = DarkColorTokens.colorGray400,
-    bgSubtleSecondary = DarkColorTokens.colorGray300,
-    bgSubtleSecondaryLevel0 = DarkColorTokens.colorThemeBg,
+    bgSubtlePrimary = Color(0xff322f3e),
+    bgSubtleSecondary = Color(0xff1a1922),
+    bgSubtleSecondaryLevel0 = Color(0xff1a1922),
     bgSuccessSubtle = DarkColorTokens.colorGreen200,
     borderAccentPrimary = DarkColorTokens.colorGreen900,
     borderAccentSubtle = DarkColorTokens.colorGreen700,

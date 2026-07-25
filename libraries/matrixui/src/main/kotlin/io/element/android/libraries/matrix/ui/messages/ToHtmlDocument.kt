@@ -89,8 +89,11 @@ private object CustomHtmlToDomParser {
             "p",
             "br",
             // Add custom `mx-reply` tag, even if it's just to remove its contents from the plain text version of the message
-            "mx-reply"
+            "mx-reply",
+            // Blap: keep spans so MSC2010 spoilers survive sanitization
+            "span",
         )
         .addAttributes("a", "href", "data-mention-type", "contenteditable")
         .addAttributes("ol", "start")
+        .addAttributes("span", "data-mx-spoiler")
 }

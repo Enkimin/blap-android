@@ -38,6 +38,9 @@ import io.element.android.libraries.architecture.appyx.DebugNavStateNodeHost
 import io.element.android.libraries.architecture.bindings
 import io.element.android.libraries.core.log.logger.LoggerTag
 import io.element.android.libraries.designsystem.theme.ElementThemeApp
+import io.element.android.libraries.push.impl.battery.BatteryOptimizationBindings
+import io.element.android.libraries.pushproviders.ntfy.NtfyStoreBindings
+import io.element.android.libraries.pushproviders.ntfy.NtfySubscriberService
 import io.element.android.libraries.designsystem.utils.snackbar.LocalSnackbarDispatcher
 import io.element.android.services.analytics.compose.LocalAnalyticsService
 import io.element.android.x.di.AppBindings
@@ -57,6 +60,23 @@ class MainActivity : NodeActivity() {
         super.onCreate(savedInstanceState)
         appBindings = bindings()
         setupLockManagement(appBindings.lockScreenService(), appBindings.lockScreenEntryPoint())
+        // Blap: ensure the ntfy push socket is running whenever the app is opened — after a
+        // sideloaded update or force-stop nothing else restarts it until reboot.
+        runCatching {
+            if (bindings<NtfyStoreBindings>().ntfyStore().getAllTopics().isNotEmpty()) {
+                NtfySubscriberService.start(this)
+                // Doze suspends the ntfy websocket unless the app has the battery
+                // exemption, so surface the banner proactively — upstream only shows it
+                // after a push already arrived, which never happens on a dead socket.
+                // (Dismissal is sticky in the store, so this never re-nags.)
+                val batteryBindings = bindings<BatteryOptimizationBindings>()
+                if (!batteryBindings.batteryOptimization().isIgnoringBatteryOptimizations()) {
+                    lifecycleScope.launch {
+                        batteryBindings.mutableBatteryOptimizationStore().showBatteryOptimizationBanner()
+                    }
+                }
+            }
+        }
         enableEdgeToEdge()
         setContent {
             MainContent(appBindings)

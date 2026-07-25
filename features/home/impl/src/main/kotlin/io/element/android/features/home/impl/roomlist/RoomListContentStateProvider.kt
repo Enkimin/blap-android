@@ -41,6 +41,8 @@ internal fun aRoomsContentState(
     fullScreenIntentPermissionsState: FullScreenIntentPermissionsState = aFullScreenIntentPermissionsState(),
     batteryOptimizationState: BatteryOptimizationState = aBatteryOptimizationState(),
     seenRoomInvites: Set<RoomId> = emptySet(),
+    blapVoiceRoomIds: Set<RoomId> = emptySet(),
+    blapCollapsedSections: Set<String> = emptySet(),
 ) = RoomListContentState.Rooms(
     securityBannerState = securityBannerState,
     showNewNotificationSoundBanner = showNewNotificationSoundBanner,
@@ -49,6 +51,8 @@ internal fun aRoomsContentState(
     batteryOptimizationState = batteryOptimizationState,
     summaries = summaries,
     seenRoomInvites = seenRoomInvites.toImmutableSet(),
+    blapVoiceRoomIds = blapVoiceRoomIds.toImmutableSet(),
+    blapCollapsedSections = blapCollapsedSections.toImmutableSet(),
 )
 
 internal fun aSkeletonContentState() = RoomListContentState.Skeleton(16)

@@ -17,8 +17,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
@@ -86,6 +88,23 @@ fun TimelineItemEventContentView(
         {
             timelineProtectionState.eventSink(TimelineProtectionEvent.ShowContent(eventId))
         }
+    }
+
+    // Blap: media spoilers. The `SPOILER_` filename prefix is the cross-platform convention
+    // (the Rust SDK builds media event content, so a custom content key can't be attached on
+    // Android — the filename survives everywhere, including Discord bridges). Spoilered media
+    // hides behind the same scrim as protected media until tapped.
+    val blapSpoilerFilename = when (content) {
+        is TimelineItemImageContent -> content.filename
+        is TimelineItemVideoContent -> content.filename
+        else -> null
+    }
+    var blapSpoilerRevealed by remember(eventId) { mutableStateOf(false) }
+    val blapSpoilerHidden = !blapSpoilerRevealed &&
+        blapSpoilerFilename?.startsWith("SPOILER_", ignoreCase = true) == true
+    val blapOnShowContentClick = {
+        blapSpoilerRevealed = true
+        if (hideMediaContent) timelineProtectionState.eventSink(TimelineProtectionEvent.ShowContent(eventId))
     }
 
     val contentValidationState = rememberEventContentValidationState(eventId = eventId, needsValidation = content.isMedia)
@@ -158,10 +177,10 @@ fun TimelineItemEventContentView(
                 is TimelineItemImageContent -> {
                     TimelineItemImageView(
                         content = content,
-                        hideMediaContent = hideMediaContent,
+                        hideMediaContent = hideMediaContent || blapSpoilerHidden,
                         onContentClick = onContentClick,
                         onLongClick = onLongClick,
-                        onShowContentClick = onShowContentClick,
+                        onShowContentClick = blapOnShowContentClick,
                         contentValidationState = contentValidationState,
                     )
                 }
@@ -178,10 +197,10 @@ fun TimelineItemEventContentView(
                 is TimelineItemVideoContent -> {
                     TimelineItemVideoView(
                         content = content,
-                        hideMediaContent = hideMediaContent,
+                        hideMediaContent = hideMediaContent || blapSpoilerHidden,
                         onContentClick = onContentClick,
                         onLongClick = onLongClick,
-                        onShowContentClick = onShowContentClick,
+                        onShowContentClick = blapOnShowContentClick,
                         contentValidationState = contentValidationState,
                     )
                 }
@@ -273,12 +292,14 @@ private fun CaptionView(
         LocalContentColor provides ElementTheme.colors.textPrimary,
         LocalTextStyle provides ElementTheme.typography.fontBodyLgRegular
     ) {
+        // Blap: obscure MSC2010 spoilers in captions until tapped
+        val spoilered = rememberBlapSpoilerText(key = formattedCaption, text = caption)
         EditorStyledText(
             modifier = modifier,
-            text = caption,
+            text = spoilered.text,
             style = ElementRichTextEditorStyle.textStyle(),
-            onLinkClickedListener = onLinkClick,
-            onLinkLongClickedListener = onLinkLongClick,
+            onLinkClickedListener = spoilered.interceptLinkClick(onLinkClick),
+            onLinkLongClickedListener = spoilered.interceptLinkLongClick(onLinkLongClick),
             releaseOnDetach = false,
             onTextLayout = ContentAvoidingLayout.measureLegacyLastTextLine(onContentLayoutChange = onContentLayoutChange),
         )

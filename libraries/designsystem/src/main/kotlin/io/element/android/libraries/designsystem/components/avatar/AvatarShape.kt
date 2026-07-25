@@ -8,17 +8,18 @@
 
 package io.element.android.libraries.designsystem.components.avatar
 
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 
-@Composable
-fun AvatarType.User.avatarShape() = CircleShape
+// Blap: squircles everywhere, matching desktop's `--cpd-avatar-radius: 30%`.
 
 @Composable
-fun AvatarType.Room.avatarShape() = CircleShape
+fun AvatarType.User.avatarShape(avatarSize: Dp) = RoundedCornerShape(avatarSize * 0.3f)
+
+@Composable
+fun AvatarType.Room.avatarShape(avatarSize: Dp) = RoundedCornerShape(avatarSize * 0.3f)
 
 @Composable
 fun AvatarType.Space.avatarShape(avatarSize: Dp) = RoundedCornerShape(avatarSize * 0.25f)
@@ -27,7 +28,7 @@ fun AvatarType.Space.avatarShape(avatarSize: Dp) = RoundedCornerShape(avatarSize
 fun AvatarType.avatarShape(avatarSize: Dp): Shape {
     return when (this) {
         is AvatarType.Space -> avatarShape(avatarSize)
-        is AvatarType.Room -> avatarShape()
-        is AvatarType.User -> avatarShape()
+        is AvatarType.Room -> avatarShape(avatarSize)
+        is AvatarType.User -> avatarShape(avatarSize)
     }
 }

@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -170,8 +170,8 @@ private fun PickButton(
     Box(
         modifier = modifier
             .size(buttonSize)
-            .clip(CircleShape)
-            .border(BorderStroke(1.dp, ElementTheme.colors.borderInteractiveSecondary), shape = CircleShape)
+            .clip(RoundedCornerShape(percent = 30))
+            .border(BorderStroke(1.dp, ElementTheme.colors.borderInteractiveSecondary), shape = RoundedCornerShape(percent = 30))
     ) {
         Icon(
             resourceId = iconId,
@@ -195,10 +195,10 @@ private fun BoxScope.OverlayEditButton(
             .align(Alignment.BottomEnd)
             .size(editIconContainerSize)
             .offset(x = editIconOffset)
-            .clip(CircleShape)
+            .clip(RoundedCornerShape(percent = 30))
             .clickable(interactionSource = interactionSource, onClick = onClick, indication = null)
             .background(ElementTheme.colors.bgCanvasDefault)
-            .border(BorderStroke(1.dp, ElementTheme.colors.borderInteractiveSecondary), shape = CircleShape)
+            .border(BorderStroke(1.dp, ElementTheme.colors.borderInteractiveSecondary), shape = RoundedCornerShape(percent = 30))
             .clearAndSetSemantics {
                 hideFromAccessibility()
             },

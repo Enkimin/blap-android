@@ -30,7 +30,7 @@ fun BitmapAvatar(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
 ) {
-    val avatarShape = AvatarType.User.avatarShape()
+    val avatarShape = AvatarType.User.avatarShape(avatarData.size.dp)
     when {
         bitmap == null -> InitialLetterAvatar(
             avatarData = avatarData,

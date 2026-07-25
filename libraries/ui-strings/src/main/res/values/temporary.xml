@@ -11,7 +11,11 @@
     <string name="a11y_state_expanded">"Expanded"</string>
     <string name="a11y_state_collapsed">"Collapsed"</string>
     <string name="screen_local_network_opt_in_title">Allow access to local network</string>
-    <string name="screen_local_network_opt_in_subtitle">Your homeserver is on your local network. To connect, Element needs permission to reach other devices on this network.</string>
+    <string name="screen_local_network_opt_in_subtitle">Your homeserver is on your local network. To connect, Blap needs permission to reach other devices on this network.</string>
     <string name="a11y_active">Active</string>
     <string name="a11y_inactive">Inactive</string>
+    <!-- Blap room list sections -->
+    <string name="blap_section_text">Text channels</string>
+    <string name="blap_section_voice">Voice channels</string>
+    <string name="blap_section_dm">Direct messages</string>
 </resources>

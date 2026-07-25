@@ -28,5 +28,6 @@ object NotificationConfig {
     const val SHOW_QUICK_REPLY_ACTION = true
 
     @ColorInt
-    val NOTIFICATION_ACCENT_COLOR: Int = "#FF0DBD8B".toColorInt()
+    // Blap accent purple (was Element green)
+    val NOTIFICATION_ACCENT_COLOR: Int = "#FF7C66E0".toColorInt()
 }

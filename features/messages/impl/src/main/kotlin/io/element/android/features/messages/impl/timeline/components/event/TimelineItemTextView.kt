@@ -58,11 +58,14 @@ fun TimelineItemTextView(
         LocalTextStyle provides textStyle
     ) {
         val text = getTextWithResolvedMentions(content)
+        // Blap: obscure MSC2010 spoilers until tapped. Keyed on formattedBody because the
+        // mention-resolved text is a fresh instance every recomposition.
+        val spoilered = rememberBlapSpoilerText(key = content.formattedBody, text = text)
         Box(modifier.semantics { contentDescription = content.plainText }) {
             EditorStyledText(
-                text = text,
-                onLinkClickedListener = onLinkClick,
-                onLinkLongClickedListener = onLinkLongClick,
+                text = spoilered.text,
+                onLinkClickedListener = spoilered.interceptLinkClick(onLinkClick),
+                onLinkLongClickedListener = spoilered.interceptLinkLongClick(onLinkLongClick),
                 style = ElementRichTextEditorStyle.textStyle(),
                 onTextLayout = ContentAvoidingLayout.measureLegacyLastTextLine(onContentLayoutChange = onContentLayoutChange),
                 releaseOnDetach = false,

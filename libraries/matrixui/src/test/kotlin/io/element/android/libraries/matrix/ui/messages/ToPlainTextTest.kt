@@ -136,6 +136,33 @@ class ToPlainTextTest : RobolectricTest() {
     }
 
     @Test
+    fun `TextMessageType toPlainText - masks spoiler contents`() {
+        val messageType = TextMessageType(
+            body = "The killer is [Spoiler](the butler)",
+            formatted = FormattedBody(
+                format = MessageFormat.HTML,
+                body = """The killer is <span data-mx-spoiler>the butler</span>"""
+            )
+        )
+        val plainText = messageType.toPlainText(permalinkParser = FakePermalinkParser())
+        assertThat(plainText).isEqualTo("The killer is ███")
+        assertThat(plainText).doesNotContain("butler")
+    }
+
+    @Test
+    fun `TextMessageType toPlainText - masks spoiler with reason`() {
+        val messageType = TextMessageType(
+            body = "spoiler",
+            formatted = FormattedBody(
+                format = MessageFormat.HTML,
+                body = """<span data-mx-spoiler="movie">the hero dies</span>"""
+            )
+        )
+        val plainText = messageType.toPlainText(permalinkParser = FakePermalinkParser())
+        assertThat(plainText).doesNotContain("dies")
+    }
+
+    @Test
     fun `TextMessageType toPlainText - ignores mx-reply element`() {
         val messageType = TextMessageType(
             body = "This is the fallback text",

@@ -50,6 +50,7 @@ class RoomListRoomSummaryFactory(
             avatarData = avatarData,
             userDefinedNotificationMode = roomInfo.userDefinedNotificationMode,
             hasRoomCall = roomInfo.hasRoomCall,
+            activeRoomCallParticipants = roomInfo.activeRoomCallParticipants,
             activeCallIntent = when (val consensus = roomInfo.activeCallIntentConsensus) {
                 is CallIntentConsensus.Full -> consensus.callIntent
                 is CallIntentConsensus.Partial -> consensus.callIntent

@@ -26,7 +26,7 @@ internal fun UserAvatar(
     InitialOrImageAvatar(
         avatarData = avatarData,
         hideAvatarImage = hideImage,
-        avatarShape = AvatarType.User.avatarShape(),
+        avatarShape = AvatarType.User.avatarShape(forcedAvatarSize ?: avatarData.size.dp),
         modifier = modifier,
         contentDescription = contentDescription,
         forcedAvatarSize = forcedAvatarSize,

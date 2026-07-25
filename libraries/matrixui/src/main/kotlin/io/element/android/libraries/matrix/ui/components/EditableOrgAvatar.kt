@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -109,10 +109,10 @@ fun EditableOrgAvatar(
         )
         Surface(
             color = ElementTheme.colors.bgCanvasDefault,
-            shape = CircleShape,
+            shape = RoundedCornerShape(percent = 30),
             border = BorderStroke(1.dp, color = ElementTheme.colors.borderInteractiveSecondary),
             modifier = Modifier
-                .clip(CircleShape)
+                .clip(RoundedCornerShape(percent = 30))
                 .size(30.dp)
                 .align(Alignment.BottomEnd)
                 .clickable(

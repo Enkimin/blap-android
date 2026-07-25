@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -44,6 +45,7 @@ import io.element.android.features.home.impl.model.RoomSummaryDisplayType
 import io.element.android.features.home.impl.roomlist.RoomListContentState
 import io.element.android.features.home.impl.roomlist.RoomListContentStateProvider
 import io.element.android.features.home.impl.roomlist.RoomListEvent
+import io.element.android.features.home.impl.roomlist.buildBlapSections
 import io.element.android.features.home.impl.roomlist.SecurityBannerState
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
 import io.element.android.features.home.impl.spacefilters.anUnselectedSpaceFiltersState
@@ -197,6 +199,8 @@ private fun RoomsView(
         RoomsViewList(
             state = state,
             hideInvitesAvatars = hideInvitesAvatars,
+            // Blap: at Home DMs lead (desktop parity); inside a space, channels lead.
+            blapDmFirst = !isSpaceFilterSelected,
             eventSink = eventSink,
             onSetUpRecoveryClick = onSetUpRecoveryClick,
             onConfirmRecoveryKeyClick = onConfirmRecoveryKeyClick,
@@ -212,6 +216,7 @@ private fun RoomsView(
 private fun RoomsViewList(
     state: RoomListContentState.Rooms,
     hideInvitesAvatars: Boolean,
+    blapDmFirst: Boolean,
     eventSink: (RoomListEvent) -> Unit,
     onSetUpRecoveryClick: () -> Unit,
     onConfirmRecoveryKeyClick: () -> Unit,
@@ -222,6 +227,12 @@ private fun RoomsViewList(
 ) {
     OnVisibleRangeChangeEffect(lazyListState) { visibleRange ->
         eventSink(RoomListEvent.UpdateVisibleRange(visibleRange))
+    }
+    // Blap: Discord-style sections. Invites/knocks render on top, ungrouped; then
+    // DM / Text / Voice sections (DMs first at Home) with collapsible headers and
+    // inline voice members.
+    val (blapSpecial, blapSections) = remember(state.summaries, state.blapVoiceRoomIds, state.blapCollapsedSections, blapDmFirst) {
+        buildBlapSections(state.summaries, state.blapVoiceRoomIds, state.blapCollapsedSections, dmFirst = blapDmFirst)
     }
     LazyColumn(
         state = lazyListState,
@@ -271,7 +282,7 @@ private fun RoomsViewList(
         // Note: do not use a key for the LazyColumn, or the scroll will not behave as expected if a room
         // is moved to the top of the list.
         itemsIndexed(
-            items = state.summaries,
+            items = blapSpecial,
             contentType = { _, room -> room.contentType() },
         ) { index, room ->
             RoomSummaryRow(
@@ -283,8 +294,36 @@ private fun RoomsViewList(
                 onClick = onRoomClick,
                 eventSink = eventSink,
             )
-            if (index != state.summaries.lastIndex) {
+            if (index != blapSpecial.lastIndex) {
                 HorizontalDivider()
+            }
+        }
+        blapSections.forEach { entry ->
+            item(contentType = "blap_section_header") {
+                BlapSectionHeader(
+                    section = entry.section,
+                    isCollapsed = entry.isCollapsed,
+                    onToggle = { eventSink(RoomListEvent.BlapToggleSection(entry.section)) },
+                )
+            }
+            itemsIndexed(
+                items = entry.rooms,
+                contentType = { _, room -> room.contentType() },
+            ) { index, room ->
+                RoomSummaryRow(
+                    room = room,
+                    hideInviteAvatars = hideInvitesAvatars,
+                    isInviteSeen = false,
+                    showUnreadCount = state.showUnreadCount,
+                    onClick = onRoomClick,
+                    eventSink = eventSink,
+                )
+                if (room.roomId in state.blapVoiceRoomIds && room.activeRoomCallParticipants.isNotEmpty()) {
+                    BlapVoiceMembersRow(participants = room.activeRoomCallParticipants)
+                }
+                if (index != entry.rooms.lastIndex) {
+                    HorizontalDivider()
+                }
             }
         }
     }

@@ -1,0 +1,107 @@
+/*
+ * Copyright (c) 2026 Blap
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+package io.element.android.features.home.impl.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import io.element.android.compound.theme.ElementTheme
+import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
+import io.element.android.features.home.impl.spacefilters.blapAvailableFilters
+import io.element.android.features.home.impl.spacefilters.blapOnSelect
+import io.element.android.features.home.impl.spacefilters.selectedFilter
+import io.element.android.libraries.designsystem.components.avatar.Avatar
+import io.element.android.libraries.designsystem.components.avatar.AvatarSize
+import io.element.android.libraries.designsystem.components.avatar.AvatarType
+import io.element.android.libraries.matrix.ui.model.getAvatarData
+
+/**
+ * Blap: Discord-style vertical space rail — Home (all chats / DMs) on top, then one avatar per
+ * joined space. Selecting drives the existing space filter, so the room list shows that space's
+ * channels with the Text/Voice/DM sections.
+ */
+@Composable
+fun BlapSpaceRail(
+    spaceFiltersState: SpaceFiltersState,
+    modifier: Modifier = Modifier,
+) {
+    if (spaceFiltersState is SpaceFiltersState.Disabled) return
+    val filters = spaceFiltersState.blapAvailableFilters
+    val selectedRoomId = spaceFiltersState.selectedFilter()?.spaceRoom?.roomId
+    val onSelect = spaceFiltersState.blapOnSelect
+
+    LazyColumn(
+        modifier = modifier
+            .width(64.dp)
+            .fillMaxHeight(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        contentPadding = PaddingValues(vertical = 8.dp),
+    ) {
+        item(key = "blap_rail_home") {
+            RailItem(
+                isSelected = selectedRoomId == null,
+                onClick = { onSelect(null) },
+            ) {
+                Icon(
+                    imageVector = CompoundIcons.Home(),
+                    contentDescription = null,
+                    tint = if (selectedRoomId == null) ElementTheme.colors.iconAccentPrimary else ElementTheme.colors.iconSecondary,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+        items(filters, key = { it.spaceRoom.roomId.value }) { filter ->
+            val isSelected = filter.spaceRoom.roomId == selectedRoomId
+            RailItem(
+                isSelected = isSelected,
+                onClick = { onSelect(filter) },
+            ) {
+                Avatar(
+                    avatarData = filter.spaceRoom.getAvatarData(AvatarSize.RoomListItem),
+                    avatarType = AvatarType.Space(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RailItem(
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .padding(vertical = 4.dp)
+            .size(48.dp)
+            .clip(RoundedCornerShape(percent = if (isSelected) 30 else 50))
+            .background(
+                if (isSelected) ElementTheme.colors.bgAccentSelected else ElementTheme.colors.bgSubtleSecondary
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
+}

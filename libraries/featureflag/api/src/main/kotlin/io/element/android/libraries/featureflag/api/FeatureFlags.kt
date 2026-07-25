@@ -74,7 +74,8 @@ enum class FeatureFlags(
         key = "feature.thread_timeline",
         title = "Threads",
         description = "Renders thread messages as a dedicated timeline. Restarting the app is required for this setting to fully take effect.",
-        defaultValue = { false },
+        // Blap: threads on by default
+        defaultValue = { true },
         isFinished = false,
         isInLabs = true,
     ),
@@ -127,7 +128,8 @@ enum class FeatureFlags(
         key = "feature.room_thread_list",
         title = "Add a list of threads in a room",
         description = "Add a new screen with a list of threads in a room.",
-        defaultValue = { false },
+        // Blap: thread list on by default
+        defaultValue = { true },
         isFinished = false,
     ),
     AutomaticBackPagination(
