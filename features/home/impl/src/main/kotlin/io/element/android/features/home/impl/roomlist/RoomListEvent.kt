@@ -31,6 +31,9 @@ sealed interface RoomListEvent {
     data class BlapSetRoomOrder(val order: List<RoomId>) : RoomListEvent
 
     sealed interface ContextMenuEvent : RoomListEvent
+
+    // Blap: enter/exit drag-to-arrange mode (entered from the room context menu)
+    data class BlapSetReorderMode(val enabled: Boolean) : ContextMenuEvent
     data object HideContextMenu : ContextMenuEvent
     data class LeaveRoom(val roomId: RoomId, val needsConfirmation: Boolean) : ContextMenuEvent
     data class MarkAsRead(val roomId: RoomId) : ContextMenuEvent

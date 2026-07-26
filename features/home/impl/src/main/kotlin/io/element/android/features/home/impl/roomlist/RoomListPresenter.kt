@@ -159,6 +159,8 @@ class RoomListPresenter(
                     ?.split(",")?.filter { it.isNotBlank() }?.map { RoomId(it) }.orEmpty()
             )
         }
+        // Blap: drag-to-arrange mode, entered from the room context menu.
+        var blapReorderMode by remember { mutableStateOf(false) }
         // Blap: resolve profiles (display name + avatar) for users in active calls.
         var blapCallUsers by remember { mutableStateOf(emptyMap<UserId, MatrixUser>()) }
         val blapProfileAttempts = remember { mutableSetOf<UserId>() }
@@ -237,6 +239,9 @@ class RoomListPresenter(
                         putString(blapOrderKey(selectedSpaceId), event.order.joinToString(",") { it.value })
                     }
                 }
+                is RoomListEvent.BlapSetReorderMode -> {
+                    blapReorderMode = event.enabled
+                }
             }
         }
 
@@ -264,6 +269,7 @@ class RoomListPresenter(
             blapCollapsedSections,
             blapManualOrder,
             blapCallUsers,
+            blapReorderMode,
         )
 
         return RoomListState(
@@ -333,6 +339,7 @@ class RoomListPresenter(
         blapCollapsedSections: Set<String>,
         blapManualOrder: List<RoomId>,
         blapCallUsers: Map<UserId, MatrixUser>,
+        blapReorderMode: Boolean,
     ): RoomListContentState {
         val roomSummaries by produceState(initialValue = AsyncData.Loading()) {
             roomListDataSource.roomSummariesFlow.collect { value = AsyncData.Success(it) }
@@ -370,6 +377,7 @@ class RoomListPresenter(
                     blapCollapsedSections = blapCollapsedSections.toImmutableSet(),
                     blapManualOrder = blapManualOrder.toImmutableList(),
                     blapCallUsers = blapCallUsers.toImmutableMap(),
+                    blapReorderMode = blapReorderMode,
                 )
             }
         }

@@ -86,5 +86,7 @@ sealed interface RoomListContentState {
         // profiles for users in active calls
         val blapManualOrder: ImmutableList<RoomId> = persistentListOf(),
         val blapCallUsers: ImmutableMap<UserId, MatrixUser> = persistentMapOf(),
+        // Blap: drag-to-arrange mode (whole rows become drag handles, Done exits)
+        val blapReorderMode: Boolean = false,
     ) : RoomListContentState
 }

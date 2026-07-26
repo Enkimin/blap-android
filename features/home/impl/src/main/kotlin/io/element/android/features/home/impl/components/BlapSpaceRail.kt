@@ -105,13 +105,16 @@ private fun RailItem(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    // The whole item (avatar + label) is one click target — a click only on the
+    // avatar left the label a dead zone and made the rail feel broken.
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        RailItemAvatar(isSelected = isSelected, onClick = onClick, content = content)
+        RailItemAvatar(isSelected = isSelected, content = content)
         Text(
             text = label,
             style = ElementTheme.typography.fontBodyXsRegular,
@@ -129,7 +132,6 @@ private fun RailItem(
 @Composable
 private fun RailItemAvatar(
     isSelected: Boolean,
-    onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     Box(
@@ -166,8 +168,7 @@ private fun RailItemAvatar(
                     } else {
                         Modifier
                     }
-                )
-                .clickable(onClick = onClick),
+                ),
             contentAlignment = Alignment.Center,
         ) {
             content()

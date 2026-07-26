@@ -15,8 +15,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -57,6 +59,7 @@ import io.element.android.libraries.designsystem.theme.components.Button
 import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
 import io.element.android.libraries.designsystem.theme.components.IconSource
 import io.element.android.libraries.designsystem.theme.components.Text
+import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.utils.OnVisibleRangeChangeEffect
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.ImmutableList
@@ -297,6 +300,29 @@ private fun RoomsViewList(
             }
         }
 
+        // Blap: drag-to-arrange banner while reorder mode is active.
+        if (state.blapReorderMode) {
+            item(key = "blap_reorder_banner", contentType = "blap_reorder_banner") {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ElementTheme.colors.bgSubtleSecondary)
+                        .padding(start = 16.dp, end = 8.dp),
+                ) {
+                    Text(
+                        text = "Drag rooms to arrange",
+                        style = ElementTheme.typography.fontBodyMdMedium,
+                        color = ElementTheme.colors.textPrimary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        text = stringResource(CommonStrings.action_done),
+                        onClick = { eventSink(RoomListEvent.BlapSetReorderMode(false)) },
+                    )
+                }
+            }
+        }
         // Note: do not use a key for the LazyColumn, or the scroll will not behave as expected if a room
         // is moved to the top of the list.
         itemsIndexed(
@@ -331,11 +357,11 @@ private fun RoomsViewList(
             ) { index, room ->
                 ReorderableItem(blapReorderableState, key = room.roomId.value) { isDragging ->
                     Column(
-                        modifier = if (isDragging) {
-                            Modifier.background(ElementTheme.colors.bgSubtleSecondary)
-                        } else {
-                            Modifier
-                        },
+                        // In reorder mode the whole row is the drag handle (long-press
+                        // drag conflicted with the row's context menu).
+                        modifier = Modifier
+                            .then(if (state.blapReorderMode) Modifier.draggableHandle() else Modifier)
+                            .then(if (isDragging) Modifier.background(ElementTheme.colors.bgSubtleSecondary) else Modifier),
                     ) {
                         RoomSummaryRow(
                             room = room,
@@ -343,7 +369,6 @@ private fun RoomsViewList(
                             isInviteSeen = false,
                             showUnreadCount = state.showUnreadCount,
                             onClick = onRoomClick,
-                            blapAvatarModifier = Modifier.longPressDraggableHandle(),
                             eventSink = eventSink,
                         )
                         // Any room with an active call shows who's in it — not just classified

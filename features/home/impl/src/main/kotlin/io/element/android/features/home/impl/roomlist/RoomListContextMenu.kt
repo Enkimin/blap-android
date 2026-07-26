@@ -62,6 +62,10 @@ fun RoomListContextMenu(
                 eventSink(RoomListEvent.HideContextMenu)
                 onRoomSettingsClick(contextMenu.roomId)
             },
+            onBlapReorderClick = {
+                eventSink(RoomListEvent.HideContextMenu)
+                eventSink(RoomListEvent.BlapSetReorderMode(true))
+            },
             onLeaveRoomClick = {
                 eventSink(RoomListEvent.HideContextMenu)
                 eventSink(RoomListEvent.LeaveRoom(contextMenu.roomId, needsConfirmation = true))
@@ -82,6 +86,7 @@ private fun RoomListModalBottomSheetContent(
     contextMenu: RoomListState.ContextMenu.Shown,
     canReportRoom: Boolean,
     onRoomSettingsClick: () -> Unit,
+    onBlapReorderClick: () -> Unit,
     onLeaveRoomClick: () -> Unit,
     onFavoriteChange: (isFavorite: Boolean) -> Unit,
     onRoomMarkReadClick: () -> Unit,
@@ -129,6 +134,20 @@ private fun RoomListModalBottomSheetContent(
                 ),
             )
         }
+        // Blap: drag-to-arrange mode — long-press drag conflicted with this very menu,
+        // so reordering is an explicit mode instead.
+        ListItem(
+            headlineContent = {
+                Text(
+                    text = "Reorder rooms",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            },
+            onClick = onBlapReorderClick,
+            leadingContent = ListItemContent.Icon(
+                iconSource = IconSource.Vector(CompoundIcons.DragList())
+            ),
+        )
         val (textResId, icon) = if (contextMenu.isFavorite) {
             CommonStrings.common_favourited to CompoundIcons.FavouriteSolid()
         } else {
