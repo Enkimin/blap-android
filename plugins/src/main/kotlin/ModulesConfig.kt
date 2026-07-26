@@ -16,27 +16,9 @@ object ModulesConfig {
         includeUnifiedPush = BuildTimeConfig.PUSH_CONFIG_INCLUDE_UNIFIED_PUSH,
     )
 
-    val analyticsConfig: AnalyticsConfig = if (isEnterpriseBuild) {
-        // Is Posthog configuration available?
-        val withPosthog = BuildTimeConfig.SERVICES_POSTHOG_APIKEY.isNullOrEmpty().not() &&
-            BuildTimeConfig.SERVICES_POSTHOG_HOST.isNullOrEmpty().not()
-        // Is Sentry configuration available?
-        val withSentry = BuildTimeConfig.SERVICES_SENTRY_DSN.isNullOrEmpty().not()
-        if (withPosthog || withSentry) {
-            println("Analytics enabled with Posthog: $withPosthog, Sentry: $withSentry")
-            AnalyticsConfig.Enabled(
-                withPosthog = withPosthog,
-                withSentry = withSentry,
-            )
-        } else {
-            println("Analytics disabled")
-            AnalyticsConfig.Disabled
-        }
-    } else {
-        println("Analytics enabled with Posthog and Sentry")
-        AnalyticsConfig.Enabled(
-            withPosthog = true,
-            withSentry = true,
-        )
-    }
+    // Blap: telemetry ripped out. Upstream's non-enterprise branch hardcoded
+    // Posthog+Sentry ON (Element's endpoints compiled into the APK, opt-in prompt
+    // at onboarding). Blap always builds the no-op analytics service instead —
+    // the provider modules never enter the dependency graph.
+    val analyticsConfig: AnalyticsConfig = AnalyticsConfig.Disabled
 }
