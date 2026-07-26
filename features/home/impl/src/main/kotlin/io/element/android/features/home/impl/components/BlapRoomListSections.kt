@@ -25,6 +25,10 @@ import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.roomlist.BlapSection
+import io.element.android.libraries.designsystem.components.avatar.Avatar
+import io.element.android.libraries.designsystem.components.avatar.AvatarData
+import io.element.android.libraries.designsystem.components.avatar.AvatarSize
+import io.element.android.libraries.designsystem.components.avatar.AvatarType
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.api.core.UserId
@@ -78,18 +82,23 @@ internal fun BlapVoiceMembersRow(
 ) {
     Column(modifier = modifier.padding(start = 64.dp, bottom = 8.dp)) {
         participants.take(MAX_VOICE_MEMBERS_SHOWN).forEach { userId ->
+            val localpart = userId.value.removePrefix("@").substringBefore(":")
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(vertical = 2.dp),
             ) {
-                androidx.compose.foundation.layout.Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .background(ElementTheme.colors.iconAccentPrimary, CircleShape),
+                Avatar(
+                    avatarData = AvatarData(
+                        id = userId.value,
+                        name = localpart,
+                        url = null,
+                        size = AvatarSize.TimelineReadReceipt,
+                    ),
+                    avatarType = AvatarType.User,
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = userId.value.removePrefix("@").substringBefore(":"),
+                    text = localpart,
                     style = ElementTheme.typography.fontBodySmRegular,
                     color = ElementTheme.colors.textSecondary,
                 )

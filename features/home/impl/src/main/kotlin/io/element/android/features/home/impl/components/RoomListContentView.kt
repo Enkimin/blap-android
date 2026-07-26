@@ -315,7 +315,9 @@ private fun RoomsViewList(
                     onClick = onRoomClick,
                     eventSink = eventSink,
                 )
-                if (room.roomId in state.blapVoiceRoomIds && room.activeRoomCallParticipants.isNotEmpty()) {
+                // Any room with an active call shows who's in it — not just classified
+                // voice rooms (classification lags until the space was opened once).
+                if (room.activeRoomCallParticipants.isNotEmpty()) {
                     BlapVoiceMembersRow(participants = room.activeRoomCallParticipants)
                 }
                 if (index != entry.rooms.lastIndex) {
