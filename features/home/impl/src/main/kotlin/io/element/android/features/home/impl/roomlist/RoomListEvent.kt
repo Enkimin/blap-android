@@ -27,6 +27,9 @@ sealed interface RoomListEvent {
     // Blap: collapse/expand a room list section
     data class BlapToggleSection(val section: BlapSection) : RoomListEvent
 
+    // Blap: persist the new manual room order after a drag (full displayed order)
+    data class BlapSetRoomOrder(val order: List<RoomId>) : RoomListEvent
+
     sealed interface ContextMenuEvent : RoomListEvent
     data object HideContextMenu : ContextMenuEvent
     data class LeaveRoom(val roomId: RoomId, val needsConfirmation: Boolean) : ContextMenuEvent

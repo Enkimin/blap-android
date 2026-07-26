@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +29,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
@@ -38,6 +41,7 @@ import io.element.android.features.home.impl.spacefilters.selectedFilter
 import io.element.android.libraries.designsystem.components.avatar.Avatar
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.designsystem.components.avatar.AvatarType
+import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.ui.model.getAvatarData
 
 /**
@@ -65,6 +69,7 @@ fun BlapSpaceRail(
         item(key = "blap_rail_home") {
             RailItem(
                 isSelected = selectedRoomId == null,
+                label = "Home",
                 onClick = { onSelect(null) },
             ) {
                 Icon(
@@ -79,6 +84,9 @@ fun BlapSpaceRail(
             val isSelected = filter.spaceRoom.roomId == selectedRoomId
             RailItem(
                 isSelected = isSelected,
+                // Bridge spaces often share one logo (two Discord servers look identical) —
+                // the name label is what tells them apart.
+                label = filter.spaceRoom.displayName,
                 onClick = { onSelect(filter) },
             ) {
                 Avatar(
@@ -93,13 +101,40 @@ fun BlapSpaceRail(
 @Composable
 private fun RailItem(
     isSelected: Boolean,
+    label: String,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        RailItemAvatar(isSelected = isSelected, onClick = onClick, content = content)
+        Text(
+            text = label,
+            style = ElementTheme.typography.fontBodyXsRegular,
+            color = if (isSelected) ElementTheme.colors.textPrimary else ElementTheme.colors.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp),
+        )
+    }
+}
+
+@Composable
+private fun RailItemAvatar(
+    isSelected: Boolean,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .fillMaxWidth(),
         contentAlignment = Alignment.Center,
     ) {
         // Discord-style selection pill hugging the left edge of the rail.

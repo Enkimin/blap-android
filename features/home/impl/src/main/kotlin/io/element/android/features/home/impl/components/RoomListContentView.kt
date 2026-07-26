@@ -11,6 +11,7 @@ package io.element.android.features.home.impl.components
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.R
 import io.element.android.features.home.impl.contentType
@@ -58,6 +60,8 @@ import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.utils.OnVisibleRangeChangeEffect
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.ImmutableList
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @Composable
 fun RoomListContentView(
@@ -228,8 +232,25 @@ private fun RoomsViewList(
     // Blap: Discord-style sections. Invites/knocks render on top, ungrouped; then
     // Text / Voice / DM sections (desktop order, Home included) with collapsible
     // headers and inline voice members.
-    val (blapSpecial, blapSections) = remember(state.summaries, state.blapVoiceRoomIds, state.blapCollapsedSections) {
-        buildBlapSections(state.summaries, state.blapVoiceRoomIds, state.blapCollapsedSections)
+    val (blapSpecial, blapSections) = remember(state.summaries, state.blapVoiceRoomIds, state.blapCollapsedSections, state.blapManualOrder) {
+        buildBlapSections(state.summaries, state.blapVoiceRoomIds, state.blapCollapsedSections, state.blapManualOrder)
+    }
+    // Blap: long-press-drag manual reordering, constrained to within a section.
+    val blapSectionByRoom = remember(blapSections) {
+        blapSections.flatMap { entry -> entry.rooms.map { it.roomId.value to entry.section } }.toMap()
+    }
+    val blapFlatRoomIds = remember(blapSections) { blapSections.flatMap { entry -> entry.rooms.map { it.roomId.value } } }
+    val blapReorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
+        val fromKey = from.key as? String ?: return@rememberReorderableLazyListState
+        val toKey = to.key as? String ?: return@rememberReorderableLazyListState
+        val fromSection = blapSectionByRoom[fromKey] ?: return@rememberReorderableLazyListState
+        if (fromSection != blapSectionByRoom[toKey]) return@rememberReorderableLazyListState
+        val ids = blapFlatRoomIds.toMutableList()
+        val fromIndex = ids.indexOf(fromKey)
+        val toIndex = ids.indexOf(toKey)
+        if (fromIndex < 0 || toIndex < 0) return@rememberReorderableLazyListState
+        ids.add(toIndex, ids.removeAt(fromIndex))
+        eventSink(RoomListEvent.BlapSetRoomOrder(ids.map { RoomId(it) }))
     }
     LazyColumn(
         state = lazyListState,
@@ -296,7 +317,7 @@ private fun RoomsViewList(
             }
         }
         blapSections.forEach { entry ->
-            item(contentType = "blap_section_header") {
+            item(key = "blap_header_" + entry.section.key, contentType = "blap_section_header") {
                 BlapSectionHeader(
                     section = entry.section,
                     isCollapsed = entry.isCollapsed,
@@ -305,23 +326,38 @@ private fun RoomsViewList(
             }
             itemsIndexed(
                 items = entry.rooms,
+                key = { _, room -> room.roomId.value },
                 contentType = { _, room -> room.contentType() },
             ) { index, room ->
-                RoomSummaryRow(
-                    room = room,
-                    hideInviteAvatars = hideInvitesAvatars,
-                    isInviteSeen = false,
-                    showUnreadCount = state.showUnreadCount,
-                    onClick = onRoomClick,
-                    eventSink = eventSink,
-                )
-                // Any room with an active call shows who's in it — not just classified
-                // voice rooms (classification lags until the space was opened once).
-                if (room.activeRoomCallParticipants.isNotEmpty()) {
-                    BlapVoiceMembersRow(participants = room.activeRoomCallParticipants)
-                }
-                if (index != entry.rooms.lastIndex) {
-                    HorizontalDivider()
+                ReorderableItem(blapReorderableState, key = room.roomId.value) { isDragging ->
+                    Column(
+                        modifier = if (isDragging) {
+                            Modifier.background(ElementTheme.colors.bgSubtleSecondary)
+                        } else {
+                            Modifier
+                        },
+                    ) {
+                        RoomSummaryRow(
+                            room = room,
+                            hideInviteAvatars = hideInvitesAvatars,
+                            isInviteSeen = false,
+                            showUnreadCount = state.showUnreadCount,
+                            onClick = onRoomClick,
+                            blapAvatarModifier = Modifier.longPressDraggableHandle(),
+                            eventSink = eventSink,
+                        )
+                        // Any room with an active call shows who's in it — not just classified
+                        // voice rooms (classification lags until the space was opened once).
+                        if (room.activeRoomCallParticipants.isNotEmpty()) {
+                            BlapVoiceMembersRow(
+                                participants = room.activeRoomCallParticipants,
+                                users = state.blapCallUsers,
+                            )
+                        }
+                        if (index != entry.rooms.lastIndex) {
+                            HorizontalDivider()
+                        }
+                    }
                 }
             }
         }

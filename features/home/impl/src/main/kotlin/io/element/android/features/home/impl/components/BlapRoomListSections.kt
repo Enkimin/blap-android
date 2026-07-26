@@ -32,8 +32,11 @@ import io.element.android.libraries.designsystem.components.avatar.AvatarType
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentMapOf
 
 private const val MAX_VOICE_MEMBERS_SHOWN = 8
 
@@ -79,10 +82,13 @@ internal fun BlapSectionHeader(
 internal fun BlapVoiceMembersRow(
     participants: ImmutableList<UserId>,
     modifier: Modifier = Modifier,
+    users: ImmutableMap<UserId, MatrixUser> = persistentMapOf(),
 ) {
     Column(modifier = modifier.padding(start = 64.dp, bottom = 8.dp)) {
         participants.take(MAX_VOICE_MEMBERS_SHOWN).forEach { userId ->
-            val localpart = userId.value.removePrefix("@").substringBefore(":")
+            val user = users[userId]
+            val name = user?.displayName?.takeIf { it.isNotBlank() }
+                ?: userId.value.removePrefix("@").substringBefore(":")
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(vertical = 2.dp),
@@ -90,15 +96,15 @@ internal fun BlapVoiceMembersRow(
                 Avatar(
                     avatarData = AvatarData(
                         id = userId.value,
-                        name = localpart,
-                        url = null,
-                        size = AvatarSize.TimelineReadReceipt,
+                        name = name,
+                        url = user?.avatarUrl,
+                        size = AvatarSize.TimelineThreadLatestEventSender,
                     ),
                     avatarType = AvatarType.User,
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = localpart,
+                    text = name,
                     style = ElementTheme.typography.fontBodySmRegular,
                     color = ElementTheme.colors.textSecondary,
                 )

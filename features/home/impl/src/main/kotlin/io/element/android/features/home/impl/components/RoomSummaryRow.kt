@@ -78,6 +78,9 @@ internal fun RoomSummaryRow(
     onClick: (RoomListRoomSummary) -> Unit,
     modifier: Modifier = Modifier,
     showUnreadCount: Boolean = false,
+    // Blap: drag handle for manual reordering, applied to the avatar so the row's
+    // long-press context menu keeps working
+    blapAvatarModifier: Modifier = Modifier,
     eventSink: (RoomListEvent) -> Unit,
 ) {
     Box(modifier = modifier) {
@@ -122,6 +125,7 @@ internal fun RoomSummaryRow(
                     onLongClick = {
                         eventSink(RoomListEvent.ShowContextMenu(room))
                     },
+                    blapAvatarModifier = blapAvatarModifier,
                 ) {
                     NameAndTimestampRow(
                         name = room.name,
@@ -174,6 +178,7 @@ private fun RoomSummaryScaffoldRow(
     onLongClick: (RoomListRoomSummary) -> Unit,
     modifier: Modifier = Modifier,
     hideAvatarImage: Boolean = false,
+    blapAvatarModifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val clickModifier = Modifier
@@ -193,7 +198,7 @@ private fun RoomSummaryScaffoldRow(
             .padding(horizontal = 16.dp, vertical = 11.dp)
             .height(IntrinsicSize.Min),
     ) {
-        Box {
+        Box(modifier = blapAvatarModifier) {
             Avatar(
                 avatarData = room.avatarData,
                 avatarType = if (room.isSpace) {

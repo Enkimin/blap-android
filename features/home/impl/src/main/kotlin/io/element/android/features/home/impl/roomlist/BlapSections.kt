@@ -45,6 +45,7 @@ fun buildBlapSections(
     summaries: List<RoomListRoomSummary>,
     voiceRoomIds: Set<RoomId>,
     collapsedSections: Set<String>,
+    manualOrder: List<RoomId> = emptyList(),
 ): Pair<List<RoomListRoomSummary>, List<BlapSectionEntry>> {
     val (rooms, special) = summaries.partition {
         it.displayType == io.element.android.features.home.impl.model.RoomSummaryDisplayType.ROOM
@@ -56,9 +57,13 @@ fun buildBlapSections(
             else -> BlapSection.Text
         }
     }
+    // Manual drag-and-drop placements first, unplaced rooms keep their (stable)
+    // default order after them — same semantics as desktop's YapRoomList.
+    val manualIndex = manualOrder.withIndex().associate { (index, id) -> id to index }
     val sectionOrder = listOf(BlapSection.Text, BlapSection.Voice, BlapSection.Dm)
     val entries = sectionOrder.mapNotNull { section ->
-        val sectionRooms = bySection[section] ?: return@mapNotNull null
+        val sectionRooms = (bySection[section] ?: return@mapNotNull null)
+            .sortedBy { manualIndex[it.roomId] ?: Int.MAX_VALUE }
         val isCollapsed = section.key in collapsedSections
         BlapSectionEntry(
             section = section,

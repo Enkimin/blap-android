@@ -17,9 +17,14 @@ import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteS
 import io.element.android.features.leaveroom.api.LeaveRoomState
 import io.element.android.libraries.fullscreenintent.api.FullScreenIntentPermissionsState
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.push.api.battery.BatteryOptimizationState
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 
 data class RoomListState(
     val contextMenu: ContextMenu,
@@ -77,5 +82,9 @@ sealed interface RoomListContentState {
         // Blap: Discord-style sections
         val blapVoiceRoomIds: ImmutableSet<RoomId>,
         val blapCollapsedSections: ImmutableSet<String>,
+        // Blap: manual drag-and-drop order (per space, device-local) + resolved
+        // profiles for users in active calls
+        val blapManualOrder: ImmutableList<RoomId> = persistentListOf(),
+        val blapCallUsers: ImmutableMap<UserId, MatrixUser> = persistentMapOf(),
     ) : RoomListContentState
 }

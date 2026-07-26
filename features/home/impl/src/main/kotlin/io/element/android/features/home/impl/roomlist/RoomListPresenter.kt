@@ -51,16 +51,19 @@ import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.fullscreenintent.api.FullScreenIntentPermissionsState
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.encryption.RecoveryState
 import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.spaces.loadAllIncrementally
+import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.safety.rememberHideInvitesAvatar
 import io.element.android.libraries.push.api.battery.BatteryOptimizationState
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analytics.api.watchers.AnalyticsColdStartWatcher
 import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -116,12 +119,18 @@ class RoomListPresenter(
                 sharedPreferences.getStringSet(BLAP_VOICE_ROOMS_KEY, null).orEmpty().map { RoomId(it) }.toSet()
             )
         }
+        // Blap: the selected space's true child list — used for voice classification AND
+        // unioned into the room filter (the SDK's descendants list omits DM portals, which
+        // left bridge spaces like mautrix-telegram's looking empty).
+        var blapSpaceChildIds by remember { mutableStateOf(emptySet<RoomId>()) }
         LaunchedEffect(selectedSpaceId) {
+            blapSpaceChildIds = emptySet()
             if (selectedSpaceId == null) return@LaunchedEffect
             val spaceRoomList = client.spaceService.spaceRoomList(selectedSpaceId)
             try {
                 spaceRoomList.loadAllIncrementally(this)
                 spaceRoomList.spaceRoomsFlow.collect { spaceRooms ->
+                    blapSpaceChildIds = spaceRooms.map { it.roomId }.toSet()
                     val voiceIds = spaceRooms.filter { it.roomType.isBlapVoiceRoom() }.map { it.roomId }
                     if (voiceIds.isNotEmpty() && !blapVoiceRoomIds.containsAll(voiceIds)) {
                         blapVoiceRoomIds = blapVoiceRoomIds + voiceIds
@@ -135,8 +144,34 @@ class RoomListPresenter(
             }
         }
         // Blap: per-space section collapse state, persisted like desktop's localStorage key.
+        // At Home the channel sections start collapsed (DMs stay in reach on a phone);
+        // inside a space they start expanded. User toggles win once persisted.
         var blapCollapsedSections by remember(selectedSpaceId) {
-            mutableStateOf(sharedPreferences.getStringSet(blapCollapseKey(selectedSpaceId), null).orEmpty().toSet())
+            mutableStateOf(
+                sharedPreferences.getStringSet(blapCollapseKey(selectedSpaceId), null)?.toSet()
+                    ?: if (selectedSpaceId == null) setOf(BlapSection.Text.key, BlapSection.Voice.key) else emptySet()
+            )
+        }
+        // Blap: manual drag-and-drop room order, per space, device-local (desktop parity).
+        var blapManualOrder by remember(selectedSpaceId) {
+            mutableStateOf(
+                sharedPreferences.getString(blapOrderKey(selectedSpaceId), null)
+                    ?.split(",")?.filter { it.isNotBlank() }?.map { RoomId(it) }.orEmpty()
+            )
+        }
+        // Blap: resolve profiles (display name + avatar) for users in active calls.
+        var blapCallUsers by remember { mutableStateOf(emptyMap<UserId, MatrixUser>()) }
+        val blapProfileAttempts = remember { mutableSetOf<UserId>() }
+        LaunchedEffect(Unit) {
+            roomListDataSource.roomSummariesFlow.collect { summaries ->
+                val wanted = summaries.flatMap { it.activeRoomCallParticipants }.toSet()
+                for (userId in wanted) {
+                    if (!blapProfileAttempts.add(userId)) continue
+                    client.getProfile(userId).getOrNull()?.let { user ->
+                        blapCallUsers = blapCallUsers + (userId to user)
+                    }
+                }
+            }
         }
 
         var securityBannerDismissed by rememberSaveable { mutableStateOf(false) }
@@ -196,12 +231,22 @@ class RoomListPresenter(
                     }
                     sharedPreferences.edit { putStringSet(blapCollapseKey(selectedSpaceId), blapCollapsedSections) }
                 }
+                is RoomListEvent.BlapSetRoomOrder -> {
+                    blapManualOrder = event.order
+                    sharedPreferences.edit {
+                        putString(blapOrderKey(selectedSpaceId), event.order.joinToString(",") { it.value })
+                    }
+                }
             }
         }
 
-        LaunchedEffect(filtersState.filterSelectionStates, spaceFiltersState.selectedFilter()) {
+        LaunchedEffect(filtersState.filterSelectionStates, spaceFiltersState.selectedFilter(), blapSpaceChildIds) {
             val selectedFilters = filtersState.selectedFilters().map { filter -> filter.into() }
-            val selectedSpaceFilter = spaceFiltersState.selectedFilter().into()
+            // Blap: union the space's real child list into the SDK's descendants — bridge
+            // spaces whose children are DM portals (mautrix-telegram) otherwise come up empty.
+            val selectedSpaceFilter = spaceFiltersState.selectedFilter()?.let { filter ->
+                RoomListFilter.Identifiers((filter.descendants.toSet() + blapSpaceChildIds).toList())
+            }
             val allFilters = RoomListFilter.All(selectedFilters + listOfNotNull(selectedSpaceFilter))
             roomListDataSource.updateFilter(allFilters)
         }
@@ -217,6 +262,8 @@ class RoomListPresenter(
             showUnreadCount,
             blapVoiceRoomIds,
             blapCollapsedSections,
+            blapManualOrder,
+            blapCallUsers,
         )
 
         return RoomListState(
@@ -271,6 +318,8 @@ class RoomListPresenter(
 
     private fun blapCollapseKey(spaceId: RoomId?) = "blap_sections_collapsed_" + (spaceId?.value ?: "all")
 
+    private fun blapOrderKey(spaceId: RoomId?) = "blap_room_order_" + (spaceId?.value ?: "all")
+
     private companion object {
         const val BLAP_VOICE_ROOMS_KEY = "blap_voice_room_ids"
     }
@@ -282,6 +331,8 @@ class RoomListPresenter(
         showUnreadCount: Boolean,
         blapVoiceRoomIds: Set<RoomId>,
         blapCollapsedSections: Set<String>,
+        blapManualOrder: List<RoomId>,
+        blapCallUsers: Map<UserId, MatrixUser>,
     ): RoomListContentState {
         val roomSummaries by produceState(initialValue = AsyncData.Loading()) {
             roomListDataSource.roomSummariesFlow.collect { value = AsyncData.Success(it) }
@@ -317,6 +368,8 @@ class RoomListPresenter(
                     seenRoomInvites = seenRoomInvites.toImmutableSet(),
                     blapVoiceRoomIds = blapVoiceRoomIds.toImmutableSet(),
                     blapCollapsedSections = blapCollapsedSections.toImmutableSet(),
+                    blapManualOrder = blapManualOrder.toImmutableList(),
+                    blapCallUsers = blapCallUsers.toImmutableMap(),
                 )
             }
         }
