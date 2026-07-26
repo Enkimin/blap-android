@@ -7,11 +7,15 @@
 
 package io.element.android.features.home.impl.components
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -93,15 +98,44 @@ private fun RailItem(
 ) {
     Box(
         modifier = Modifier
-            .padding(vertical = 4.dp)
-            .size(48.dp)
-            .clip(RoundedCornerShape(percent = if (isSelected) 30 else 50))
-            .background(
-                if (isSelected) ElementTheme.colors.bgAccentSelected else ElementTheme.colors.bgSubtleSecondary
-            )
-            .clickable(onClick = onClick),
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        content()
+        // Discord-style selection pill hugging the left edge of the rail.
+        val pillHeight by animateDpAsState(if (isSelected) 36.dp else 0.dp, label = "railPillHeight")
+        if (pillHeight > 0.dp) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .size(width = 4.dp, height = pillHeight)
+                    .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
+                    .background(ElementTheme.colors.iconAccentPrimary),
+            )
+        }
+        val cornerPercent by animateIntAsState(if (isSelected) 30 else 50, label = "railCorner")
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(percent = cornerPercent))
+                .background(
+                    if (isSelected) ElementTheme.colors.bgAccentSelected else ElementTheme.colors.bgSubtleSecondary
+                )
+                .then(
+                    if (isSelected) {
+                        Modifier.border(
+                            width = 2.dp,
+                            color = ElementTheme.colors.iconAccentPrimary,
+                            shape = RoundedCornerShape(percent = cornerPercent),
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            content()
+        }
     }
 }

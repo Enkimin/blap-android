@@ -199,8 +199,6 @@ private fun RoomsView(
         RoomsViewList(
             state = state,
             hideInvitesAvatars = hideInvitesAvatars,
-            // Blap: at Home DMs lead (desktop parity); inside a space, channels lead.
-            blapDmFirst = !isSpaceFilterSelected,
             eventSink = eventSink,
             onSetUpRecoveryClick = onSetUpRecoveryClick,
             onConfirmRecoveryKeyClick = onConfirmRecoveryKeyClick,
@@ -216,7 +214,6 @@ private fun RoomsView(
 private fun RoomsViewList(
     state: RoomListContentState.Rooms,
     hideInvitesAvatars: Boolean,
-    blapDmFirst: Boolean,
     eventSink: (RoomListEvent) -> Unit,
     onSetUpRecoveryClick: () -> Unit,
     onConfirmRecoveryKeyClick: () -> Unit,
@@ -229,10 +226,10 @@ private fun RoomsViewList(
         eventSink(RoomListEvent.UpdateVisibleRange(visibleRange))
     }
     // Blap: Discord-style sections. Invites/knocks render on top, ungrouped; then
-    // DM / Text / Voice sections (DMs first at Home) with collapsible headers and
-    // inline voice members.
-    val (blapSpecial, blapSections) = remember(state.summaries, state.blapVoiceRoomIds, state.blapCollapsedSections, blapDmFirst) {
-        buildBlapSections(state.summaries, state.blapVoiceRoomIds, state.blapCollapsedSections, dmFirst = blapDmFirst)
+    // Text / Voice / DM sections (desktop order, Home included) with collapsible
+    // headers and inline voice members.
+    val (blapSpecial, blapSections) = remember(state.summaries, state.blapVoiceRoomIds, state.blapCollapsedSections) {
+        buildBlapSections(state.summaries, state.blapVoiceRoomIds, state.blapCollapsedSections)
     }
     LazyColumn(
         state = lazyListState,

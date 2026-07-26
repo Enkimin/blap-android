@@ -38,14 +38,13 @@ data class BlapSectionEntry(
  * and render on top, ungrouped. A collapsed section keeps rooms that would notify the user
  * visible (same rule as desktop).
  *
- * [dmFirst] mirrors desktop: at Home (no space selected) DMs come first, like Discord's DM
- * home; inside a space the channels lead and DMs trail.
+ * Section order matches desktop's YapRoomList everywhere, Home included:
+ * text channels, voice channels, DMs last.
  */
 fun buildBlapSections(
     summaries: List<RoomListRoomSummary>,
     voiceRoomIds: Set<RoomId>,
     collapsedSections: Set<String>,
-    dmFirst: Boolean,
 ): Pair<List<RoomListRoomSummary>, List<BlapSectionEntry>> {
     val (rooms, special) = summaries.partition {
         it.displayType == io.element.android.features.home.impl.model.RoomSummaryDisplayType.ROOM
@@ -57,11 +56,7 @@ fun buildBlapSections(
             else -> BlapSection.Text
         }
     }
-    val sectionOrder = if (dmFirst) {
-        listOf(BlapSection.Dm, BlapSection.Text, BlapSection.Voice)
-    } else {
-        listOf(BlapSection.Text, BlapSection.Voice, BlapSection.Dm)
-    }
+    val sectionOrder = listOf(BlapSection.Text, BlapSection.Voice, BlapSection.Dm)
     val entries = sectionOrder.mapNotNull { section ->
         val sectionRooms = bySection[section] ?: return@mapNotNull null
         val isCollapsed = section.key in collapsedSections
