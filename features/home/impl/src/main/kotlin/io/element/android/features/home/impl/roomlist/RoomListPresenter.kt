@@ -32,6 +32,7 @@ import io.element.android.features.announcement.api.AnnouncementService
 import io.element.android.features.home.impl.datasource.RoomListDataSource
 import io.element.android.features.home.impl.filters.RoomListFiltersState
 import io.element.android.features.home.impl.filters.into
+import io.element.android.features.home.impl.model.RoomSummaryDisplayType
 import io.element.android.features.home.impl.search.RoomListSearchEvent
 import io.element.android.features.home.impl.search.RoomListSearchState
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
@@ -170,13 +171,11 @@ class RoomListPresenter(
                 sharedPreferences.edit { putStringSet(BLAP_SPACE_OWNED_KEY, newValue.map { it.value }.toSet()) }
             }
         }
-        // Home shows only rooms that don't belong to a space. Filter chips (Unreads, People,
-        // Favorites…) deliberately search everything, and inside a space the space filter rules.
-        val blapHiddenAtHome = if (selectedSpaceId == null && !filtersState.hasAnyFilterSelected) {
-            blapSpaceOwnedIds
-        } else {
-            emptySet()
-        }
+        // Desktop parity (SpaceStore.showInHomeSpace): Home = orphaned rooms + ALL DMs +
+        // invites. Only space-owned NON-DM rooms are hidden at Home — DMs and invites always
+        // show, exactly like the desktop sidebar. The DM/invite exemption is applied where
+        // the summaries are filtered, since it needs per-room data.
+        val blapHiddenAtHome = if (selectedSpaceId == null) blapSpaceOwnedIds else emptySet()
         // Blap: per-space section collapse state, persisted like desktop's localStorage key.
         // At Home the channel sections start collapsed (DMs stay in reach on a phone);
         // inside a space they start expanded. User toggles win once persisted.
@@ -409,7 +408,12 @@ class RoomListPresenter(
                     fullScreenIntentPermissionsState = fullScreenIntentPermissionsPresenter.present(),
                     batteryOptimizationState = batteryOptimizationPresenter.present(),
                     summaries = roomSummaries.dataOrNull().orEmpty()
-                        .filter { it.roomId !in blapHiddenAtHome }
+                        .filter { summary ->
+                            // Desktop's showInHomeSpace rule: DMs and invites always show.
+                            summary.roomId !in blapHiddenAtHome ||
+                                summary.isDm ||
+                                summary.displayType == RoomSummaryDisplayType.INVITE
+                        }
                         .toImmutableList(),
                     seenRoomInvites = seenRoomInvites.toImmutableSet(),
                     blapVoiceRoomIds = blapVoiceRoomIds.toImmutableSet(),
