@@ -87,11 +87,15 @@ class SpaceFiltersPresenter(
                 )
             }
             is SelectionMode.Selected -> {
-                var selectedFilter by remember { mutableStateOf(mode.filter) }
+                // Blap: keyed on the space id — switching straight from one selected space to
+                // another stays in this branch, and an unkeyed remember would keep serving the
+                // previous space's filter (rail taps looked dead until going through Home).
+                val selectedRoomId = mode.filter.spaceRoom.roomId
+                var selectedFilter by remember(selectedRoomId) { mutableStateOf(mode.filter) }
                 // Makes sure the selectedFilter stays in sync with the available filters
-                LaunchedEffect(availableFilters) {
+                LaunchedEffect(availableFilters, selectedRoomId) {
                     val upToDateFilter = availableFilters
-                        .firstOrNull { it.spaceRoom.roomId == mode.filter.spaceRoom.roomId }
+                        .firstOrNull { it.spaceRoom.roomId == selectedRoomId }
                     if (upToDateFilter == null) {
                         selectionMode = SelectionMode.Unselected
                     } else {

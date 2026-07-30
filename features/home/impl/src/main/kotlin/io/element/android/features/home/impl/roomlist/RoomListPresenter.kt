@@ -35,6 +35,7 @@ import io.element.android.features.home.impl.filters.into
 import io.element.android.features.home.impl.search.RoomListSearchEvent
 import io.element.android.features.home.impl.search.RoomListSearchState
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
+import io.element.android.features.home.impl.spacefilters.blapAvailableFilters
 import io.element.android.features.home.impl.spacefilters.into
 import io.element.android.features.home.impl.spacefilters.selectedFilter
 import io.element.android.features.invite.api.SeenInvitesStore
@@ -119,29 +120,62 @@ class RoomListPresenter(
                 sharedPreferences.getStringSet(BLAP_VOICE_ROOMS_KEY, null).orEmpty().map { RoomId(it) }.toSet()
             )
         }
-        // Blap: the selected space's true child list — used for voice classification AND
-        // unioned into the room filter (the SDK's descendants list omits DM portals, which
-        // left bridge spaces like mautrix-telegram's looking empty).
-        var blapSpaceChildIds by remember { mutableStateOf(emptySet<RoomId>()) }
-        LaunchedEffect(selectedSpaceId) {
-            blapSpaceChildIds = emptySet()
-            if (selectedSpaceId == null) return@LaunchedEffect
-            val spaceRoomList = client.spaceService.spaceRoomList(selectedSpaceId)
-            try {
-                spaceRoomList.loadAllIncrementally(this)
-                spaceRoomList.spaceRoomsFlow.collect { spaceRooms ->
-                    blapSpaceChildIds = spaceRooms.map { it.roomId }.toSet()
-                    val voiceIds = spaceRooms.filter { it.roomType.isBlapVoiceRoom() }.map { it.roomId }
-                    if (voiceIds.isNotEmpty() && !blapVoiceRoomIds.containsAll(voiceIds)) {
-                        blapVoiceRoomIds = blapVoiceRoomIds + voiceIds
-                        sharedPreferences.edit {
-                            putStringSet(BLAP_VOICE_ROOMS_KEY, blapVoiceRoomIds.map { it.value }.toSet())
+        // Blap: live child lists for EVERY top-level space, not just the selected one. Needed to
+        // (a) union real children into the selected space's filter (the SDK's descendants list
+        // omits DM portals, which left bridge spaces like mautrix-telegram's looking empty),
+        // (b) classify voice rooms without having to visit each space first, and
+        // (c) hide space-owned rooms from Home (Discord semantics: channels live in servers).
+        val spaceFilters = spaceFiltersState.blapAvailableFilters
+        val spaceIds = spaceFilters.map { it.spaceRoom.roomId }
+        var blapSpaceChildren by remember { mutableStateOf(emptyMap<RoomId, Set<RoomId>>()) }
+        LaunchedEffect(spaceIds) {
+            for (spaceId in spaceIds) {
+                launch {
+                    val spaceRoomList = client.spaceService.spaceRoomList(spaceId)
+                    try {
+                        spaceRoomList.loadAllIncrementally(this)
+                        spaceRoomList.spaceRoomsFlow.collect { spaceRooms ->
+                            blapSpaceChildren = blapSpaceChildren + (spaceId to spaceRooms.map { it.roomId }.toSet())
+                            val voiceIds = spaceRooms.filter { it.roomType.isBlapVoiceRoom() }.map { it.roomId }
+                            if (voiceIds.isNotEmpty() && !blapVoiceRoomIds.containsAll(voiceIds)) {
+                                blapVoiceRoomIds = blapVoiceRoomIds + voiceIds
+                                sharedPreferences.edit {
+                                    putStringSet(BLAP_VOICE_ROOMS_KEY, blapVoiceRoomIds.map { it.value }.toSet())
+                                }
+                            }
                         }
+                    } finally {
+                        spaceRoomList.destroy()
                     }
                 }
-            } finally {
-                spaceRoomList.destroy()
             }
+        }
+        val blapSpaceChildIds = blapSpaceChildren[selectedSpaceId].orEmpty()
+        // Blap: union of everything owned by any space (real children + SDK descendants),
+        // persisted so Home is clean right away on cold start. Grows immediately as spaces
+        // report in; replaced exactly once every space has reported (so rooms removed from
+        // a space eventually un-hide).
+        var blapSpaceOwnedIds by remember {
+            mutableStateOf(
+                sharedPreferences.getStringSet(BLAP_SPACE_OWNED_KEY, null).orEmpty().map { RoomId(it) }.toSet()
+            )
+        }
+        LaunchedEffect(blapSpaceChildren, spaceFilters) {
+            if (spaceFilters.isEmpty()) return@LaunchedEffect
+            val union = blapSpaceChildren.values.flatten().toSet() + spaceFilters.flatMap { it.descendants }
+            val allReported = spaceIds.all { it in blapSpaceChildren }
+            val newValue = if (allReported) union else blapSpaceOwnedIds + union
+            if (newValue != blapSpaceOwnedIds) {
+                blapSpaceOwnedIds = newValue
+                sharedPreferences.edit { putStringSet(BLAP_SPACE_OWNED_KEY, newValue.map { it.value }.toSet()) }
+            }
+        }
+        // Home shows only rooms that don't belong to a space. Filter chips (Unreads, People,
+        // Favorites…) deliberately search everything, and inside a space the space filter rules.
+        val blapHiddenAtHome = if (selectedSpaceId == null && !filtersState.hasAnyFilterSelected) {
+            blapSpaceOwnedIds
+        } else {
+            emptySet()
         }
         // Blap: per-space section collapse state, persisted like desktop's localStorage key.
         // At Home the channel sections start collapsed (DMs stay in reach on a phone);
@@ -270,6 +304,7 @@ class RoomListPresenter(
             blapManualOrder,
             blapCallUsers,
             blapReorderMode,
+            blapHiddenAtHome,
         )
 
         return RoomListState(
@@ -328,6 +363,7 @@ class RoomListPresenter(
 
     private companion object {
         const val BLAP_VOICE_ROOMS_KEY = "blap_voice_room_ids"
+        const val BLAP_SPACE_OWNED_KEY = "blap_space_owned_room_ids"
     }
 
     @Composable
@@ -340,6 +376,7 @@ class RoomListPresenter(
         blapManualOrder: List<RoomId>,
         blapCallUsers: Map<UserId, MatrixUser>,
         blapReorderMode: Boolean,
+        blapHiddenAtHome: Set<RoomId>,
     ): RoomListContentState {
         val roomSummaries by produceState(initialValue = AsyncData.Loading()) {
             roomListDataSource.roomSummariesFlow.collect { value = AsyncData.Success(it) }
@@ -371,7 +408,9 @@ class RoomListPresenter(
                     showUnreadCount = showUnreadCount,
                     fullScreenIntentPermissionsState = fullScreenIntentPermissionsPresenter.present(),
                     batteryOptimizationState = batteryOptimizationPresenter.present(),
-                    summaries = roomSummaries.dataOrNull().orEmpty().toImmutableList(),
+                    summaries = roomSummaries.dataOrNull().orEmpty()
+                        .filter { it.roomId !in blapHiddenAtHome }
+                        .toImmutableList(),
                     seenRoomInvites = seenRoomInvites.toImmutableSet(),
                     blapVoiceRoomIds = blapVoiceRoomIds.toImmutableSet(),
                     blapCollapsedSections = blapCollapsedSections.toImmutableSet(),

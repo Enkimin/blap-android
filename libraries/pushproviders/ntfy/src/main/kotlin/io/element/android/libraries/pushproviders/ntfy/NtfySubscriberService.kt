@@ -14,6 +14,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
 import android.os.IBinder
 import android.util.Base64
@@ -35,10 +37,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -76,6 +79,12 @@ class NtfySubscriberService : Service() {
     private var connectionJob: Job? = null
     private var currentWebSocket: WebSocket? = null
 
+    // Fired when the default network (re)appears, so the connect loop skips whatever is
+    // left of its backoff delay — a Doze exit or wifi↔cellular switch otherwise leaves
+    // push dead for up to MAX_BACKOFF_MS.
+    private val reconnectKick = Channel<Unit>(Channel.CONFLATED)
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
     private val json = Json { ignoreUnknownKeys = true }
     private val okHttpClient by lazy {
         OkHttpClient.Builder()
@@ -90,6 +99,20 @@ class NtfySubscriberService : Service() {
         super.onCreate()
         bindings<NtfySubscriberServiceBindings>().inject(this)
         serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                reconnectKick.trySend(Unit)
+                // A socket that survived the network change keeps working; a half-dead one
+                // gets torn down here so the loop reconnects immediately (since= resumes).
+                currentWebSocket?.close(NORMAL_CLOSURE, "network changed")
+            }
+        }
+        runCatching {
+            getSystemService<ConnectivityManager>()?.registerDefaultNetworkCallback(callback)
+            networkCallback = callback
+        }.onFailure {
+            Timber.tag(loggerTag.value).w("Could not register network callback: ${it.message}")
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -104,6 +127,9 @@ class NtfySubscriberService : Service() {
     }
 
     override fun onDestroy() {
+        networkCallback?.let { callback ->
+            runCatching { getSystemService<ConnectivityManager>()?.unregisterNetworkCallback(callback) }
+        }
         currentWebSocket?.close(NORMAL_CLOSURE, "service destroyed")
         serviceScope?.cancel()
         super.onDestroy()
@@ -128,8 +154,10 @@ class NtfySubscriberService : Service() {
             }
             Timber.tag(loggerTag.value).d("Connecting to ntfy (${topics.size} topics)")
             val hadMessages = runWebSocket(url)
+            updateNotification("Reconnecting…")
             backoffMs = if (hadMessages) INITIAL_BACKOFF_MS else (backoffMs * 2).coerceAtMost(MAX_BACKOFF_MS)
-            delay(backoffMs)
+            // A network-available kick cuts the wait short so Doze exits reconnect instantly.
+            withTimeoutOrNull(backoffMs) { reconnectKick.receive() }
         }
     }
 
@@ -141,6 +169,7 @@ class NtfySubscriberService : Service() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 opened = true
                 Timber.tag(loggerTag.value).d("Connected")
+                updateNotification("Connected to ${ntfyStore.getServerUrl().removePrefix("https://").removePrefix("http://")}")
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
@@ -203,6 +232,24 @@ class NtfySubscriberService : Service() {
         }
     }
 
+    private fun buildNotification(contentText: String): Notification {
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_blap_push)
+            .setContentTitle("Blap")
+            .setContentText(contentText)
+            .setOngoing(true)
+            .setShowWhen(false)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .build()
+    }
+
+    /** Surfaces the socket state in the (minimized) FGS notification — the only way to see
+     * on-device whether push is actually connected without pulling logs. */
+    private fun updateNotification(contentText: String) {
+        getSystemService<NotificationManager>()?.notify(NOTIFICATION_ID, buildNotification(contentText))
+    }
+
     private fun startAsForeground() {
         val channel = NotificationChannel(
             CHANNEL_ID,
@@ -213,20 +260,12 @@ class NtfySubscriberService : Service() {
             setShowBadge(false)
         }
         getSystemService<NotificationManager>()?.createNotificationChannel(channel)
-        val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_blap_push)
-            .setContentTitle("Blap")
-            .setContentText("Listening for messages")
-            .setOngoing(true)
-            .setShowWhen(false)
-            .setPriority(NotificationCompat.PRIORITY_MIN)
-            .build()
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING
         } else {
             0
         }
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification("Connecting…"), type)
     }
 
     companion object {
