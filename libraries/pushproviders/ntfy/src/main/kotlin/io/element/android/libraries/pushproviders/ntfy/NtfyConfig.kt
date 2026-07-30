@@ -10,10 +10,10 @@ package io.element.android.libraries.pushproviders.ntfy
 object NtfyConfig {
     /**
      * Default ntfy server. Any ntfy instance with the built-in Matrix push gateway works;
-     * the Blap distribution points this at the Blap ntfy VPS. Overridable at runtime via
-     * [NtfyStore.setServerUrl].
+     * this is the dedicated Blap push instance. Overridable at runtime via
+     * [NtfyStore.setServerUrl]. (ntfy.sh is NOT usable — it blocks Matrix gateway traffic.)
      */
-    const val DEFAULT_SERVER_URL: String = "https://ntfy.sh"
+    const val DEFAULT_SERVER_URL: String = "https://blappush.utn.lol"
 
     /**
      * ntfy tops out at 64 chars per topic; "up" prefix matches the ntfy UnifiedPush

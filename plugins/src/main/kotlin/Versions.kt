@@ -37,7 +37,7 @@ import org.gradle.jvm.toolchain.JavaLanguageVersion
  */
 private const val versionMajor = 1
 private const val versionMinor = 0
-private const val versionPatch = 6
+private const val versionPatch = 7
 
 object Versions {
     /**
