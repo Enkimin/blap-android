@@ -33,6 +33,8 @@ import io.element.android.features.leaveroom.api.LeaveRoomState
 import io.element.android.features.preferences.impl.tasks.MarkRoomAsRead
 import io.element.android.features.rageshake.test.logs.FakeAnnouncementService
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.blapupdate.BlapUpdateChecker
+import io.element.android.libraries.blapupdate.BlapUpdateInstaller
 import io.element.android.libraries.dateformatter.api.DateFormatter
 import io.element.android.libraries.dateformatter.test.FakeDateFormatter
 import io.element.android.libraries.eventformatter.api.RoomLatestEventFormatter
@@ -665,6 +667,8 @@ class RoomListPresenterTest {
         featureFlagService: FeatureFlagService = FakeFeatureFlagService(),
         markRoomAsRead: MarkRoomAsRead? = null,
         sharedPreferences: android.content.SharedPreferences = InMemorySharedPreferences(),
+        blapUpdateChecker: BlapUpdateChecker = BlapUpdateChecker { null },
+        blapUpdateInstaller: BlapUpdateInstaller = BlapUpdateInstaller { Result.success(Unit) },
     ) = RoomListPresenter(
         client = client,
         leaveRoomPresenter = { leaveRoomState },
@@ -697,5 +701,7 @@ class RoomListPresenterTest {
         coldStartWatcher = FakeAnalyticsColdStartWatcher(),
         featureFlagService = featureFlagService,
         sharedPreferences = sharedPreferences,
+        blapUpdateChecker = blapUpdateChecker,
+        blapUpdateInstaller = blapUpdateInstaller,
     )
 }

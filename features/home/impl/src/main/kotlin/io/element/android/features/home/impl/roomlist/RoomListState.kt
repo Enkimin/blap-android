@@ -25,6 +25,7 @@ import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.persistentSetOf
 
 data class RoomListState(
     val contextMenu: ContextMenu,
@@ -37,6 +38,9 @@ data class RoomListState(
     val acceptDeclineInviteState: AcceptDeclineInviteState,
     val hideInvitesAvatars: Boolean,
     val canReportRoom: Boolean,
+    // Blap: spaces that are children of another joined space — desktop shows only root
+    // spaces in its rail, so these get no rail entry (see element-web SpaceStore.rootSpaces).
+    val blapNestedSpaceIds: ImmutableSet<RoomId> = persistentSetOf(),
     val eventSink: (RoomListEvent) -> Unit,
 ) {
     val displayFilters = contentState is RoomListContentState.Rooms
@@ -88,5 +92,14 @@ sealed interface RoomListContentState {
         val blapCallUsers: ImmutableMap<UserId, MatrixUser> = persistentMapOf(),
         // Blap: drag-to-arrange mode (whole rows become drag handles, Done exits)
         val blapReorderMode: Boolean = false,
+        // Blap: in-app update banner (null = no update to offer)
+        val blapUpdateBanner: BlapUpdateBannerState? = null,
     ) : RoomListContentState
 }
+
+// Blap: state of the in-app update banner at the top of the chat list.
+data class BlapUpdateBannerState(
+    val version: String,
+    val downloading: Boolean = false,
+    val failed: Boolean = false,
+)

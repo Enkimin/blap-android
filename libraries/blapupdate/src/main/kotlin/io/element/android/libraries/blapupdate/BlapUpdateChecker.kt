@@ -1,0 +1,91 @@
+/*
+ * Copyright (c) 2026 Blap
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+package io.element.android.libraries.blapupdate
+
+import android.os.Build
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import io.element.android.libraries.core.coroutine.CoroutineDispatchers
+import io.element.android.libraries.core.meta.BuildMeta
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import timber.log.Timber
+
+data class BlapUpdateInfo(
+    val version: String,
+    val apkUrl: String,
+)
+
+fun interface BlapUpdateChecker {
+    /** Returns the newer release to offer, or null when up to date (or on any error). */
+    suspend fun check(): BlapUpdateInfo?
+}
+
+@ContributesBinding(AppScope::class)
+@Inject
+class DefaultBlapUpdateChecker(
+    private val okHttpClient: OkHttpClient,
+    private val buildMeta: BuildMeta,
+    private val coroutineDispatchers: CoroutineDispatchers,
+) : BlapUpdateChecker {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    override suspend fun check(): BlapUpdateInfo? = withContext(coroutineDispatchers.io) {
+        val release = fetchLatestRelease() ?: return@withContext null
+        val remoteVersion = release.tagName.removePrefix("v")
+        val localVersion = buildMeta.versionName.substringBefore(" ")
+        if (!isNewer(remote = remoteVersion, local = localVersion)) return@withContext null
+        // Prefer the APK matching the device's primary ABI, fall back to universal.
+        val abi = Build.SUPPORTED_ABIS.firstOrNull().orEmpty()
+        val asset = release.assets.firstOrNull { abi.isNotEmpty() && it.name.contains(abi) }
+            ?: release.assets.firstOrNull { it.name.contains("universal") }
+            ?: return@withContext null
+        BlapUpdateInfo(version = remoteVersion, apkUrl = asset.downloadUrl)
+    }
+
+    private fun fetchLatestRelease(): GiteaRelease? {
+        return runCatching {
+            val request = Request.Builder().url(BlapUpdateConfig.LATEST_RELEASE_URL).build()
+            okHttpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
+                json.decodeFromString<GiteaRelease>(response.body?.string().orEmpty())
+            }
+        }
+            .onFailure { Timber.w("Update check failed: ${it.message}") }
+            .getOrNull()
+    }
+
+    /** Numeric semver compare; malformed versions are never treated as newer. */
+    private fun isNewer(remote: String, local: String): Boolean {
+        val remoteParts = remote.split(".").map { it.toIntOrNull() ?: return false }
+        val localParts = local.split(".").map { it.toIntOrNull() ?: return false }
+        for (i in 0 until maxOf(remoteParts.size, localParts.size)) {
+            val r = remoteParts.getOrElse(i) { 0 }
+            val l = localParts.getOrElse(i) { 0 }
+            if (r != l) return r > l
+        }
+        return false
+    }
+}
+
+@Serializable
+internal data class GiteaRelease(
+    @SerialName("tag_name") val tagName: String,
+    @SerialName("assets") val assets: List<GiteaAsset> = emptyList(),
+)
+
+@Serializable
+internal data class GiteaAsset(
+    @SerialName("name") val name: String,
+    @SerialName("browser_download_url") val downloadUrl: String,
+)

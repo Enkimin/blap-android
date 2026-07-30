@@ -277,9 +277,18 @@ private fun RoomsViewList(
                     )
                 }
             }
-            // Banner precedence (top-to-bottom): full-screen-intent > battery-optimization >
-            // new-notification-sound > sound-unavailable. At most one renders at a time.
+            // Banner precedence (top-to-bottom): app-update > full-screen-intent >
+            // battery-optimization > new-notification-sound. At most one renders at a time.
             SecurityBannerState.None -> when {
+                state.blapUpdateBanner != null -> {
+                    item(key = "blap_update_banner", contentType = "blap_update_banner") {
+                        BlapUpdateBanner(
+                            state = state.blapUpdateBanner,
+                            onInstallClick = { eventSink(RoomListEvent.BlapInstallUpdate) },
+                            onDismissClick = { eventSink(RoomListEvent.BlapDismissUpdate) },
+                        )
+                    }
+                }
                 state.fullScreenIntentPermissionsState.shouldDisplayBanner -> {
                     item {
                         FullScreenIntentPermissionBanner(state = state.fullScreenIntentPermissionsState)

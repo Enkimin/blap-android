@@ -260,6 +260,7 @@ private fun HomeScaffold(
                     ) {
                         BlapSpaceRail(
                             spaceFiltersState = roomListState.spaceFiltersState,
+                            nestedSpaceIds = roomListState.blapNestedSpaceIds,
                         )
                         RoomListContentView(
                             contentState = roomListState.contentState,

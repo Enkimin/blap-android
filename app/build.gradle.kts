@@ -278,6 +278,7 @@ dependencies {
     }
     // Blap: built-in ntfy push provider (no Google, no external distributor app)
     implementation(projects.libraries.pushproviders.ntfy)
+    implementation(projects.libraries.blapupdate)
     // Blap: proactive battery-optimization prompt (ntfy websocket needs the Doze exemption)
     implementation(projects.libraries.push.impl)
 

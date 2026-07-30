@@ -48,6 +48,9 @@ import io.element.android.features.leaveroom.api.LeaveRoomState
 import io.element.android.features.preferences.impl.tasks.MarkRoomAsRead
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.blapupdate.BlapUpdateChecker
+import io.element.android.libraries.blapupdate.BlapUpdateInfo
+import io.element.android.libraries.blapupdate.BlapUpdateInstaller
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.fullscreenintent.api.FullScreenIntentPermissionsState
@@ -95,6 +98,8 @@ class RoomListPresenter(
     private val spaceFiltersPresenter: Presenter<SpaceFiltersState>,
     private val featureFlagService: FeatureFlagService,
     private val sharedPreferences: SharedPreferences,
+    private val blapUpdateChecker: BlapUpdateChecker,
+    private val blapUpdateInstaller: BlapUpdateInstaller,
 ) : Presenter<RoomListState> {
     private val encryptionService = client.encryptionService
 
@@ -161,14 +166,31 @@ class RoomListPresenter(
                 sharedPreferences.getStringSet(BLAP_SPACE_OWNED_KEY, null).orEmpty().map { RoomId(it) }.toSet()
             )
         }
+        // Desktop parity (element-web rootSpaces): a space that is itself a child of another
+        // joined space gets no rail entry of its own — only root spaces make the rail.
+        // Persisted like the owned set so the rail is right on cold start.
+        var blapNestedSpaceIds by remember {
+            mutableStateOf(
+                sharedPreferences.getStringSet(BLAP_NESTED_SPACES_KEY, null).orEmpty().map { RoomId(it) }.toSet()
+            )
+        }
         LaunchedEffect(blapSpaceChildren, spaceFilters) {
             if (spaceFilters.isEmpty()) return@LaunchedEffect
             val union = blapSpaceChildren.values.flatten().toSet() + spaceFilters.flatMap { it.descendants }
+            val nested = buildSet {
+                blapSpaceChildren.forEach { (parentId, children) -> addAll(children.filter { it != parentId }) }
+                spaceFilters.forEach { filter -> addAll(filter.descendants.filter { it != filter.spaceRoom.roomId }) }
+            }.intersect(spaceIds.toSet())
             val allReported = spaceIds.all { it in blapSpaceChildren }
-            val newValue = if (allReported) union else blapSpaceOwnedIds + union
-            if (newValue != blapSpaceOwnedIds) {
-                blapSpaceOwnedIds = newValue
-                sharedPreferences.edit { putStringSet(BLAP_SPACE_OWNED_KEY, newValue.map { it.value }.toSet()) }
+            val newOwned = if (allReported) union else blapSpaceOwnedIds + union
+            if (newOwned != blapSpaceOwnedIds) {
+                blapSpaceOwnedIds = newOwned
+                sharedPreferences.edit { putStringSet(BLAP_SPACE_OWNED_KEY, newOwned.map { it.value }.toSet()) }
+            }
+            val newNested = if (allReported) nested else blapNestedSpaceIds + nested
+            if (newNested != blapNestedSpaceIds) {
+                blapNestedSpaceIds = newNested
+                sharedPreferences.edit { putStringSet(BLAP_NESTED_SPACES_KEY, newNested.map { it.value }.toSet()) }
             }
         }
         // Desktop parity (SpaceStore.showInHomeSpace): Home = orphaned rooms + ALL DMs +
@@ -206,6 +228,21 @@ class RoomListPresenter(
                         blapCallUsers = blapCallUsers + (userId to user)
                     }
                 }
+            }
+        }
+
+        // Blap: in-app update check — throttled, so most launches make no network call.
+        var blapUpdateInfo by remember { mutableStateOf<BlapUpdateInfo?>(null) }
+        var blapUpdateDownloading by remember { mutableStateOf(false) }
+        var blapUpdateFailed by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            val now = System.currentTimeMillis()
+            val lastCheck = sharedPreferences.getLong(BLAP_UPDATE_LAST_CHECK_KEY, 0L)
+            if (now - lastCheck < BLAP_UPDATE_CHECK_INTERVAL_MS) return@LaunchedEffect
+            val info = blapUpdateChecker.check()
+            sharedPreferences.edit { putLong(BLAP_UPDATE_LAST_CHECK_KEY, now) }
+            if (info != null && info.version != sharedPreferences.getString(BLAP_UPDATE_DISMISSED_KEY, null)) {
+                blapUpdateInfo = info
             }
         }
 
@@ -275,6 +312,24 @@ class RoomListPresenter(
                 is RoomListEvent.BlapSetReorderMode -> {
                     blapReorderMode = event.enabled
                 }
+                RoomListEvent.BlapInstallUpdate -> {
+                    val info = blapUpdateInfo
+                    if (info != null && !blapUpdateDownloading) {
+                        coroutineScope.launch {
+                            blapUpdateDownloading = true
+                            blapUpdateFailed = false
+                            val result = blapUpdateInstaller.downloadAndInstall(info)
+                            blapUpdateDownloading = false
+                            blapUpdateFailed = result.isFailure
+                        }
+                    }
+                }
+                RoomListEvent.BlapDismissUpdate -> {
+                    blapUpdateInfo?.let { info ->
+                        sharedPreferences.edit { putString(BLAP_UPDATE_DISMISSED_KEY, info.version) }
+                    }
+                    blapUpdateInfo = null
+                }
             }
         }
 
@@ -304,6 +359,13 @@ class RoomListPresenter(
             blapCallUsers,
             blapReorderMode,
             blapHiddenAtHome,
+            blapUpdateInfo?.let { info ->
+                BlapUpdateBannerState(
+                    version = info.version,
+                    downloading = blapUpdateDownloading,
+                    failed = blapUpdateFailed,
+                )
+            },
         )
 
         return RoomListState(
@@ -317,6 +379,7 @@ class RoomListPresenter(
             acceptDeclineInviteState = acceptDeclineInviteState,
             hideInvitesAvatars = hideInvitesAvatar,
             canReportRoom = canReportRoom,
+            blapNestedSpaceIds = blapNestedSpaceIds.toImmutableSet(),
             eventSink = ::handleEvent,
         )
     }
@@ -363,6 +426,10 @@ class RoomListPresenter(
     private companion object {
         const val BLAP_VOICE_ROOMS_KEY = "blap_voice_room_ids"
         const val BLAP_SPACE_OWNED_KEY = "blap_space_owned_room_ids"
+        const val BLAP_NESTED_SPACES_KEY = "blap_nested_space_ids"
+        const val BLAP_UPDATE_LAST_CHECK_KEY = "blap_update_last_check"
+        const val BLAP_UPDATE_DISMISSED_KEY = "blap_update_dismissed_version"
+        const val BLAP_UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
     }
 
     @Composable
@@ -376,6 +443,7 @@ class RoomListPresenter(
         blapCallUsers: Map<UserId, MatrixUser>,
         blapReorderMode: Boolean,
         blapHiddenAtHome: Set<RoomId>,
+        blapUpdateBanner: BlapUpdateBannerState?,
     ): RoomListContentState {
         val roomSummaries by produceState(initialValue = AsyncData.Loading()) {
             roomListDataSource.roomSummariesFlow.collect { value = AsyncData.Success(it) }
@@ -421,6 +489,7 @@ class RoomListPresenter(
                     blapManualOrder = blapManualOrder.toImmutableList(),
                     blapCallUsers = blapCallUsers.toImmutableMap(),
                     blapReorderMode = blapReorderMode,
+                    blapUpdateBanner = blapUpdateBanner,
                 )
             }
         }

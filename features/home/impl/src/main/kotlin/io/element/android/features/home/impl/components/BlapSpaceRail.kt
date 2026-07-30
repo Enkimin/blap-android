@@ -36,6 +36,7 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
 import io.element.android.features.home.impl.spacefilters.blapAvailableFilters
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.features.home.impl.spacefilters.blapOnSelect
 import io.element.android.features.home.impl.spacefilters.selectedFilter
 import io.element.android.libraries.designsystem.components.avatar.Avatar
@@ -53,9 +54,12 @@ import io.element.android.libraries.matrix.ui.model.getAvatarData
 fun BlapSpaceRail(
     spaceFiltersState: SpaceFiltersState,
     modifier: Modifier = Modifier,
+    nestedSpaceIds: Set<RoomId> = emptySet(),
 ) {
     if (spaceFiltersState is SpaceFiltersState.Disabled) return
-    val filters = spaceFiltersState.blapAvailableFilters
+    // Desktop parity: only root spaces get a rail entry — spaces nested inside another
+    // joined space are reachable through their parent, not the rail.
+    val filters = spaceFiltersState.blapAvailableFilters.filter { it.spaceRoom.roomId !in nestedSpaceIds }
     val selectedRoomId = spaceFiltersState.selectedFilter()?.spaceRoom?.roomId
     val onSelect = spaceFiltersState.blapOnSelect
 
