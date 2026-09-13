@@ -31,6 +31,12 @@ interface NtfyStore {
     fun setDistributorValue(sessionId: SessionId, value: String?)
     fun getLastSeenMessageTime(): Long
     fun setLastSeenMessageTime(time: Long)
+
+    /**
+     * Records a delivered ntfy message id. Returns false if the id was already recorded,
+     * i.e. the message is a replay and must not be delivered again.
+     */
+    fun markMessageSeen(id: String): Boolean
 }
 
 @ContributesBinding(AppScope::class)
@@ -92,11 +98,27 @@ class SharedPreferencesNtfyStore(
         sharedPreferences.edit { putLong(PREFS_LAST_SEEN, time) }
     }
 
+    @Synchronized
+    override fun markMessageSeen(id: String): Boolean {
+        val ids = sharedPreferences.getString(PREFS_SEEN_IDS, null)
+            ?.split(',')
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
+        if (id in ids) return false
+        // Small persisted ring: since= only ever replays messages around the last-seen
+        // second, so a short history is plenty.
+        val updated = (ids + id).takeLast(SEEN_IDS_MAX)
+        sharedPreferences.edit { putString(PREFS_SEEN_IDS, updated.joinToString(",")) }
+        return true
+    }
+
     companion object {
         private const val PREFS_SERVER = "NTFY_SERVER"
         private const val PREFS_TOPIC = "NTFY_TOPIC_"
         private const val PREFS_SECRET = "NTFY_SECRET_"
         private const val PREFS_DISTRIBUTOR = "NTFY_DISTRIBUTOR_"
         private const val PREFS_LAST_SEEN = "NTFY_LAST_SEEN"
+        private const val PREFS_SEEN_IDS = "NTFY_SEEN_IDS"
+        private const val SEEN_IDS_MAX = 50
     }
 }

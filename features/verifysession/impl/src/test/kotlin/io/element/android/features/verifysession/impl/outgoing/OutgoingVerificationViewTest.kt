@@ -28,16 +28,20 @@ import org.junit.Test
 
 class OutgoingVerificationViewTest : RobolectricTest() {
     @Test
-    fun `back key pressed - when canceled resets the flow`() = runAndroidComposeUiTest {
-        val eventsRecorder = EventsRecorder<OutgoingVerificationViewEvents>()
-        setOutgoingVerificationView(
-            anOutgoingVerificationState(
-                step = OutgoingVerificationState.Step.Canceled,
-                eventSink = eventsRecorder
-            ),
-        )
-        pressBackKey()
-        eventsRecorder.assertSingle(OutgoingVerificationViewEvents.Reset)
+    fun `back key pressed - when canceled goes back`() = runAndroidComposeUiTest {
+        // Blap: leaving a failed verification goes back to the method chooser; Retry is
+        // its own button on the failure screen now.
+        val eventsRecorder = EventsRecorder<OutgoingVerificationViewEvents>(expectEvents = false)
+        ensureCalledOnce { callback ->
+            setOutgoingVerificationView(
+                anOutgoingVerificationState(
+                    step = OutgoingVerificationState.Step.Canceled,
+                    eventSink = eventsRecorder
+                ),
+                onBack = callback,
+            )
+            pressBackKey()
+        }
     }
 
     @Test

@@ -54,7 +54,10 @@ fun ChooseSelfVerificationModeView(
 ) {
     val activity = LocalActivity.current
     BackHandler {
-        activity?.finish()
+        // Blap: this screen is a forced FTUE root, so there is nothing to pop back to —
+        // but finish()ing here KILLED the whole app on a reflexive back press. Behave
+        // like the home button instead: background the task, keep the app alive.
+        activity?.moveTaskToBack(true)
     }
     HeaderFooterPage(
         modifier = modifier,

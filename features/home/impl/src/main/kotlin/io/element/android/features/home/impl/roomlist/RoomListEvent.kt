@@ -24,8 +24,19 @@ sealed interface RoomListEvent {
     data class ShowDeclineInviteMenu(val roomSummary: RoomListRoomSummary) : RoomListEvent
     data object HideDeclineInviteMenu : RoomListEvent
 
-    // Blap: collapse/expand a room list section
-    data class BlapToggleSection(val section: BlapSection) : RoomListEvent
+    // Blap: collapse/expand a room list section (built-in key or user group id)
+    data class BlapToggleSection(val key: String) : RoomListEvent
+
+    // Blap: move a section up (-1) or down (+1) in the per-space section order
+    data class BlapMoveSection(val key: String, val delta: Int) : RoomListEvent
+
+    // Blap: user-created groups (per space, device-local)
+    data class BlapCreateGroup(val name: String) : RoomListEvent
+    data class BlapRenameGroup(val id: String, val name: String) : RoomListEvent
+    data class BlapDeleteGroup(val id: String) : RoomListEvent
+
+    // Blap: toggle the DM section between "default" (all DMs) and "starred" (favourites only)
+    data object BlapToggleDmStarred : RoomListEvent
 
     // Blap: in-app update banner actions
     data object BlapInstallUpdate : RoomListEvent
@@ -38,6 +49,9 @@ sealed interface RoomListEvent {
 
     // Blap: enter/exit drag-to-arrange mode (entered from the room context menu)
     data class BlapSetReorderMode(val enabled: Boolean) : ContextMenuEvent
+
+    // Blap: put a room into a user group (null = back to its natural section)
+    data class BlapSetRoomGroup(val roomId: RoomId, val groupId: String?) : ContextMenuEvent
     data object HideContextMenu : ContextMenuEvent
     data class LeaveRoom(val roomId: RoomId, val needsConfirmation: Boolean) : ContextMenuEvent
     data class MarkAsRead(val roomId: RoomId) : ContextMenuEvent

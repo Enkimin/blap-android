@@ -37,7 +37,10 @@ import org.gradle.jvm.toolchain.JavaLanguageVersion
  */
 private const val versionMajor = 1
 private const val versionMinor = 0
-private const val versionPatch = 7
+private const val versionPatch = 8
+
+// Dev-test suffix for pre-release sideload builds; set to "" for real releases.
+private const val versionSuffix = "-devtest3"
 
 object Versions {
     /**
@@ -48,7 +51,7 @@ object Versions {
      * installs from before 1.0.4 must be uninstalled once; sideloads update in place after.
      */
     const val VERSION_CODE = versionMajor * 10_000 + versionMinor * 100 + versionPatch
-    val VERSION_NAME = "$versionMajor.$versionMinor.$versionPatch"
+    val VERSION_NAME = "$versionMajor.$versionMinor.$versionPatch$versionSuffix"
 
     /**
      * Compile SDK version. Must be updated when a new Android version is released.

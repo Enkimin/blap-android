@@ -8,7 +8,6 @@
 package io.element.android.features.home.impl.components
 
 import androidx.compose.foundation.background
-
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -22,36 +21,7 @@ import androidx.compose.ui.unit.sp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.libraries.designsystem.theme.components.Text
-
-/**
- * Blap: which bridged network a DM belongs to, detected from the bridge bot's
- * mxid localpart conventions (mautrix/mx-puppet/heisenbridge naming). Purely a
- * visual cue — Discord/Telegram/etc. DMs are indistinguishable otherwise.
- */
-enum class BlapBridgeNetwork(
-    val prefixes: List<String>,
-    val letter: String,
-    val color: Color,
-) {
-    Discord(listOf("discord_"), "D", Color(0xFF5865F2)),
-    Telegram(listOf("telegram_"), "T", Color(0xFF26A5E4)),
-    WhatsApp(listOf("whatsapp_"), "W", Color(0xFF25D366)),
-    Signal(listOf("signal_"), "S", Color(0xFF3A76F0)),
-    Slack(listOf("slack_"), "S", Color(0xFFECB22E)),
-    Irc(listOf("irc_"), "I", Color(0xFF9E9E9E)),
-    Xmpp(listOf("xmpp_"), "X", Color(0xFFE96D1F)),
-    ;
-
-    companion object {
-        fun fromUserId(userId: String): BlapBridgeNetwork? {
-            // "@_discord_puppet_123:server" / "@discord_123:server" -> "discord_puppet_123"
-            val localpart = userId.removePrefix("@").substringBefore(":").trimStart('_')
-            return entries.firstOrNull { network ->
-                network.prefixes.any { localpart.startsWith(it) }
-            }
-        }
-    }
-}
+import io.element.android.libraries.matrix.api.core.BlapBridgeNetwork
 
 /** Bridge network of a DM row, or null for plain Matrix DMs and group rooms. */
 fun RoomListRoomSummary.blapBridgeNetwork(): BlapBridgeNetwork? {
@@ -78,7 +48,7 @@ fun BlapBridgeBadge(
         Box(
             modifier = Modifier
                 .size(14.dp)
-                .background(network.color, CircleShape),
+                .background(Color(network.colorArgb), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(

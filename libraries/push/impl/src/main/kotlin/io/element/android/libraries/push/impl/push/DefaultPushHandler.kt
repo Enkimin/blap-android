@@ -130,19 +130,31 @@ class DefaultPushHandler(
                 return false
             }
 
-            val pushRequest = PushRequest(
-                pushDate = systemClock.epochMillis(),
-                providerInfo = providerInfo,
-                eventId = pushData.eventId.value,
-                roomId = pushData.roomId.value,
-                sessionId = userId.value,
-                status = PushRequestStatus.PENDING.value,
-                retries = 0L,
-            )
+            // The same event can be delivered more than once (a push replayed on websocket
+            // reconnect, or a stale second pusher on the homeserver). Re-inserting an
+            // already-processed request would flip its status back to PENDING and re-render
+            // the notification, so drop duplicates here.
+            val existingRequest = pushHistoryService.getPushRequest(userId, pushData.eventId).getOrNull()
+            if (existingRequest != null && existingRequest.status != PushRequestStatus.PENDING.value) {
+                Timber.tag(loggerTag.value).d("## handleInternal() : duplicate push for already-processed event ${pushData.eventId}, ignoring")
+                return false
+            }
 
-            Timber.d("Queueing notification: $pushRequest")
-            pushHistoryService.insertOrUpdatePushRequest(pushRequest)
-            Timber.d("Queueing notification finished")
+            if (existingRequest == null) {
+                val pushRequest = PushRequest(
+                    pushDate = systemClock.epochMillis(),
+                    providerInfo = providerInfo,
+                    eventId = pushData.eventId.value,
+                    roomId = pushData.roomId.value,
+                    sessionId = userId.value,
+                    status = PushRequestStatus.PENDING.value,
+                    retries = 0L,
+                )
+
+                Timber.d("Queueing notification: $pushRequest")
+                pushHistoryService.insertOrUpdatePushRequest(pushRequest)
+                Timber.d("Queueing notification finished")
+            }
 
             if (!workManagerScheduler.hasPendingWork(userId, WorkManagerRequestType.NOTIFICATION_SYNC)) {
                 Timber.d("No pending worker for push notifications found")

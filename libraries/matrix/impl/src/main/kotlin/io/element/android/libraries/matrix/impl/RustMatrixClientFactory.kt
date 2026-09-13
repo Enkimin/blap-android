@@ -171,6 +171,12 @@ class RustMatrixClientFactory(
                     .secret(clientSecret)
                     .setupClientBuilder(this)
             }
+            // Blap: local full-text message-search index (tantivy), stored next to the
+            // session's other stores and encrypted with the same secret.
+            .withSearchIndexStore(
+                File(sessionPaths.fileDirectory, "search-index").absolutePath,
+                clientSecret?.formattedAsString(),
+            )
             .setSessionDelegate(sessionDelegate)
             .userAgent(userAgentProvider.provide())
             .autoEnableBackups(true)

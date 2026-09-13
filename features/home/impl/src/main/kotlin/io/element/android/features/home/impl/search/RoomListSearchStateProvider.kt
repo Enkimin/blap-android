@@ -31,10 +31,14 @@ fun aRoomListSearchState(
     isSearchActive: Boolean = false,
     query: String = "",
     results: ImmutableList<RoomListRoomSummary> = persistentListOf(),
+    messageResults: ImmutableList<MessageSearchResultItem> = persistentListOf(),
+    canPaginateMessages: Boolean = false,
     eventSink: (RoomListSearchEvent) -> Unit = { },
 ) = RoomListSearchState(
     isSearchActive = isSearchActive,
     query = TextFieldState(initialText = query),
     results = results,
+    messageResults = messageResults,
+    canPaginateMessages = canPaginateMessages,
     eventSink = eventSink,
 )

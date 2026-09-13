@@ -127,7 +127,10 @@ class IncomingVerificationPresenter(
                             navigator.onFinish()
                         }
                         is Step.Verifying -> if (verificationStep.isWaiting) {
-                            // What do we do in this case?
+                            // Blap: upstream left this branch empty ("What do we do in this
+                            // case?"), so back was completely dead while waiting for the
+                            // remote echo — cancel the flow instead of trapping the user.
+                            stateAndDispatch.dispatchAction(StateMachineEvent.Cancel)
                         } else {
                             stateAndDispatch.dispatchAction(StateMachineEvent.DeclineChallenge)
                         }

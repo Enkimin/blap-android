@@ -8,6 +8,7 @@
 package io.element.android.features.home.impl.roomlist
 
 import io.element.android.features.home.impl.model.RoomListRoomSummary
+import io.element.android.features.home.impl.model.RoomSummaryDisplayType
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.RoomType
 
@@ -21,54 +22,122 @@ enum class BlapSection(val key: String) {
     Dm("dm"),
 }
 
+/** A user-created group (section). Ids are prefixed `g:` like on desktop. */
+data class BlapGroup(val id: String, val name: String)
+
+const val BLAP_GROUP_PREFIX = "g:"
+
+fun isBlapCustomSection(key: String): Boolean = key.startsWith(BLAP_GROUP_PREFIX)
+
 /** Element video rooms are Blap's "voice channels", like on desktop. */
 fun RoomType.isBlapVoiceRoom(): Boolean {
     return this is RoomType.Other && (type == "org.matrix.msc3417.call" || type == "io.element.video")
 }
 
 data class BlapSectionEntry(
-    val section: BlapSection,
+    /** Built-in section key or a user group id. */
+    val key: String,
+    /** Built-in section, or null for a user-created group. */
+    val section: BlapSection?,
+    /** Group name for user-created groups (built-ins are labelled from resources). */
+    val title: String?,
     val isCollapsed: Boolean,
     /** Rooms to render (collapse rule already applied). */
     val rooms: List<RoomListRoomSummary>,
-)
+) {
+    val isCustom: Boolean get() = section == null
+}
+
+/**
+ * Resolves the display order of sections: the stored order with unknown ids dropped,
+ * then any built-in or group not yet placed appended (desktop's getSectionOrder).
+ */
+fun blapSectionOrder(stored: List<String>, groups: List<BlapGroup>): List<String> {
+    val known = BlapSection.entries.map { it.key } + groups.map { it.id }
+    val order = stored.filter { it in known }.toMutableList()
+    for (key in known) if (key !in order) order += key
+    return order
+}
 
 /**
  * Splits summaries into sections. Non-room entries (invites, knocks) are returned separately
  * and render on top, ungrouped. A collapsed section keeps rooms that would notify the user
  * visible (same rule as desktop).
  *
- * Section order matches desktop's YapRoomList everywhere, Home included:
- * text channels, voice channels, DMs last.
+ * Section order defaults to text channels, voice channels, DMs last, but the user can
+ * reorder sections and create their own groups; a room dragged/moved into a group renders
+ * there instead of its natural section ([roomGroups]). Built-in sections hide when empty,
+ * user groups always render so they can be filled.
+ *
+ * DMs live in Home only: with [inSpace] set the DM section is dropped entirely (like
+ * desktop) and a pending DM invite stays in the ungrouped block on top instead.
  */
 fun buildBlapSections(
     summaries: List<RoomListRoomSummary>,
     voiceRoomIds: Set<RoomId>,
     collapsedSections: Set<String>,
     manualOrder: List<RoomId> = emptyList(),
+    dmStarredOnly: Boolean = false,
+    inSpace: Boolean = false,
+    groups: List<BlapGroup> = emptyList(),
+    roomGroups: Map<RoomId, String> = emptyMap(),
+    sectionOrder: List<String> = emptyList(),
 ): Pair<List<RoomListRoomSummary>, List<BlapSectionEntry>> {
-    val (rooms, special) = summaries.partition {
-        it.displayType == io.element.android.features.home.impl.model.RoomSummaryDisplayType.ROOM
-    }
-    val bySection = rooms.groupBy { summary ->
-        when {
-            summary.isDm -> BlapSection.Dm
-            summary.roomId in voiceRoomIds -> BlapSection.Voice
-            else -> BlapSection.Text
+    // In Home, DM invites are pinned into the DM section — a pending chat request otherwise
+    // rendered at the top, nowhere near the existing DMs, and was easily missed.
+    // Other non-room entries (knocks, channel/space invites) still render on top, ungrouped.
+    val (rooms, special) = summaries
+        .filterNot { inSpace && it.isDm && it.displayType == RoomSummaryDisplayType.ROOM }
+        .partition {
+            it.displayType == RoomSummaryDisplayType.ROOM ||
+                (!inSpace && it.displayType == RoomSummaryDisplayType.INVITE && it.isDm)
         }
+    val groupIds = groups.map { it.id }.toSet()
+    fun naturalSection(summary: RoomListRoomSummary): BlapSection = when {
+        summary.isDm -> BlapSection.Dm
+        summary.roomId in voiceRoomIds -> BlapSection.Voice
+        else -> BlapSection.Text
+    }
+    val byKey = rooms.groupBy { summary ->
+        // Invites can't be moved into a group; joined rooms follow their assignment.
+        val assigned = roomGroups[summary.roomId]?.takeIf { it in groupIds && summary.displayType == RoomSummaryDisplayType.ROOM }
+        assigned ?: naturalSection(summary).key
     }
     // Manual drag-and-drop placements first, unplaced rooms keep their (stable)
     // default order after them — same semantics as desktop's YapRoomList.
     val manualIndex = manualOrder.withIndex().associate { (index, id) -> id to index }
-    val sectionOrder = listOf(BlapSection.Text, BlapSection.Voice, BlapSection.Dm)
-    val entries = sectionOrder.mapNotNull { section ->
-        val sectionRooms = (bySection[section] ?: return@mapNotNull null)
-            .sortedBy { manualIndex[it.roomId] ?: Int.MAX_VALUE }
-        val isCollapsed = section.key in collapsedSections
+    val groupsById = groups.associateBy { it.id }
+    val entries = blapSectionOrder(sectionOrder, groups).mapNotNull { key ->
+        val builtIn = BlapSection.entries.firstOrNull { it.key == key }
+        val group = groupsById[key]
+        if (builtIn == null && group == null) return@mapNotNull null
+        var sectionRooms = byKey[key].orEmpty().sortedBy { manualIndex[it.roomId] ?: Int.MAX_VALUE }
+        // Built-in sections hide when empty; a user group always shows (it may be empty).
+        if (builtIn != null && sectionRooms.isEmpty()) return@mapNotNull null
+        if (builtIn == BlapSection.Dm) {
+            if (dmStarredOnly) {
+                // "Starred view": favourited DMs, plus a pending invite always shows, plus an
+                // unstarred DM that would notify (unread, not muted) surfaces until it's read.
+                sectionRooms = sectionRooms.filter {
+                    it.isFavorite || it.displayType == RoomSummaryDisplayType.INVITE || it.isHighlighted
+                }
+            }
+            // Pending invites pin to the very top of the section (stable sort keeps the
+            // rest of the order untouched).
+            sectionRooms = sectionRooms.sortedBy { if (it.displayType == RoomSummaryDisplayType.INVITE) 0 else 1 }
+        }
+        val isCollapsed = key in collapsedSections
         BlapSectionEntry(
-            section = section,
+            key = key,
+            section = builtIn,
+            title = group?.name,
             isCollapsed = isCollapsed,
-            rooms = if (isCollapsed) sectionRooms.filter { it.isHighlighted } else sectionRooms,
+            // Collapse keeps notifying rooms and pending invites visible.
+            rooms = if (isCollapsed) {
+                sectionRooms.filter { it.isHighlighted || it.displayType == RoomSummaryDisplayType.INVITE }
+            } else {
+                sectionRooms
+            },
         )
     }
     return special to entries

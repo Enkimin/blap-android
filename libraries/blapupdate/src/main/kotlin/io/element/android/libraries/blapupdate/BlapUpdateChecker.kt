@@ -65,16 +65,21 @@ class DefaultBlapUpdateChecker(
             .getOrNull()
     }
 
-    /** Numeric semver compare; malformed versions are never treated as newer. */
+    /**
+     * Numeric semver compare with pre-release awareness: "1.0.8" is newer than
+     * "1.0.8-devtest", so a beta install offers the matching full release.
+     * Malformed versions are never treated as newer.
+     */
     private fun isNewer(remote: String, local: String): Boolean {
-        val remoteParts = remote.split(".").map { it.toIntOrNull() ?: return false }
-        val localParts = local.split(".").map { it.toIntOrNull() ?: return false }
+        val remoteParts = remote.substringBefore("-").split(".").map { it.toIntOrNull() ?: return false }
+        val localParts = local.substringBefore("-").split(".").map { it.toIntOrNull() ?: return false }
         for (i in 0 until maxOf(remoteParts.size, localParts.size)) {
             val r = remoteParts.getOrElse(i) { 0 }
             val l = localParts.getOrElse(i) { 0 }
             if (r != l) return r > l
         }
-        return false
+        // Same numbers: a full release is newer than a pre-release build.
+        return local.contains("-") && !remote.contains("-")
     }
 }
 

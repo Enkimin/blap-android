@@ -11,15 +11,21 @@ package io.element.android.features.home.impl.roomlist
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.R
@@ -33,6 +39,8 @@ import io.element.android.libraries.designsystem.theme.components.ModalBottomShe
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,7 +49,8 @@ fun RoomListContextMenu(
     canReportRoom: Boolean,
     eventSink: (RoomListEvent.ContextMenuEvent) -> Unit,
     onRoomSettingsClick: (roomId: RoomId) -> Unit,
-    onReportRoomClick: (roomId: RoomId) -> Unit
+    onReportRoomClick: (roomId: RoomId) -> Unit,
+    blapGroups: ImmutableList<BlapGroup> = persistentListOf(),
 ) {
     ModalBottomSheet(
         onDismissRequest = { eventSink(RoomListEvent.HideContextMenu) },
@@ -50,6 +59,11 @@ fun RoomListContextMenu(
         RoomListModalBottomSheetContent(
             contextMenu = contextMenu,
             canReportRoom = canReportRoom,
+            blapGroups = blapGroups,
+            onBlapMoveToGroup = { groupId ->
+                eventSink(RoomListEvent.HideContextMenu)
+                eventSink(RoomListEvent.BlapSetRoomGroup(contextMenu.roomId, groupId))
+            },
             onRoomMarkReadClick = {
                 eventSink(RoomListEvent.HideContextMenu)
                 eventSink(RoomListEvent.MarkAsRead(contextMenu.roomId))
@@ -85,6 +99,8 @@ fun RoomListContextMenu(
 private fun RoomListModalBottomSheetContent(
     contextMenu: RoomListState.ContextMenu.Shown,
     canReportRoom: Boolean,
+    blapGroups: ImmutableList<BlapGroup>,
+    onBlapMoveToGroup: (groupId: String?) -> Unit,
     onRoomSettingsClick: () -> Unit,
     onBlapReorderClick: () -> Unit,
     onLeaveRoomClick: () -> Unit,
@@ -148,6 +164,48 @@ private fun RoomListModalBottomSheetContent(
                 iconSource = IconSource.Vector(CompoundIcons.DragList())
             ),
         )
+        // Blap: move the room into one of the user's groups (desktop drags it there).
+        // Only offered for joined rooms and only when at least one group exists.
+        if (blapGroups.isNotEmpty()) {
+            var groupsExpanded by remember { mutableStateOf(contextMenu.blapGroupId != null) }
+            ListItem(
+                headlineContent = {
+                    Text(
+                        text = stringResource(CommonStrings.blap_move_to_group),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                },
+                supportingContent = {
+                    Text(
+                        text = blapGroups.firstOrNull { it.id == contextMenu.blapGroupId }?.name
+                            ?: stringResource(CommonStrings.blap_no_group),
+                    )
+                },
+                onClick = { groupsExpanded = !groupsExpanded },
+                leadingContent = ListItemContent.Icon(
+                    iconSource = IconSource.Vector(CompoundIcons.Folder())
+                ),
+                trailingContent = ListItemContent.Icon(
+                    iconSource = IconSource.Vector(
+                        if (groupsExpanded) CompoundIcons.ChevronUp() else CompoundIcons.ChevronDown()
+                    )
+                ),
+            )
+            if (groupsExpanded) {
+                BlapGroupChoice(
+                    name = stringResource(CommonStrings.blap_no_group),
+                    selected = contextMenu.blapGroupId == null,
+                    onClick = { onBlapMoveToGroup(null) },
+                )
+                blapGroups.forEach { group ->
+                    BlapGroupChoice(
+                        name = group.name,
+                        selected = contextMenu.blapGroupId == group.id,
+                        onClick = { onBlapMoveToGroup(group.id) },
+                    )
+                }
+            }
+        }
         val (textResId, icon) = if (contextMenu.isFavorite) {
             CommonStrings.common_favourited to CompoundIcons.FavouriteSolid()
         } else {
@@ -213,6 +271,29 @@ private fun RoomListModalBottomSheetContent(
             style = ListItemStyle.Destructive,
         )
     }
+}
+
+@Composable
+private fun BlapGroupChoice(
+    name: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    ListItem(
+        headlineContent = {
+            Text(
+                text = name,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(start = 40.dp),
+            )
+        },
+        onClick = onClick,
+        trailingContent = if (selected) {
+            ListItemContent.Icon(iconSource = IconSource.Vector(CompoundIcons.Check()))
+        } else {
+            null
+        },
+    )
 }
 
 @PreviewsDayNight

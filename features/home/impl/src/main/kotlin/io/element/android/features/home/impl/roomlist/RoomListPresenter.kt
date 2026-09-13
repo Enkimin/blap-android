@@ -60,6 +60,7 @@ import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.encryption.RecoveryState
 import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
+import io.element.android.libraries.matrix.api.spaces.SpaceRoomList
 import io.element.android.libraries.matrix.api.spaces.loadAllIncrementally
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.safety.rememberHideInvitesAvatar
@@ -72,6 +73,7 @@ import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -134,12 +136,23 @@ class RoomListPresenter(
         val spaceFilters = spaceFiltersState.blapAvailableFilters
         val spaceIds = spaceFilters.map { it.spaceRoom.roomId }
         var blapSpaceChildren by remember { mutableStateOf(emptyMap<RoomId, Set<RoomId>>()) }
+        // Spaces whose child pagination has fully completed (endReached) — partial pages must
+        // not be mistaken for the space's real child list, else rooms flicker in and out of
+        // Home while pages stream in.
+        var blapSpaceChildrenComplete by remember { mutableStateOf(emptySet<RoomId>()) }
         LaunchedEffect(spaceIds) {
             for (spaceId in spaceIds) {
                 launch {
                     val spaceRoomList = client.spaceService.spaceRoomList(spaceId)
                     try {
                         spaceRoomList.loadAllIncrementally(this)
+                        launch {
+                            spaceRoomList.paginationStatusFlow.collect { status ->
+                                if (status is SpaceRoomList.PaginationStatus.Idle && !status.hasMoreToLoad) {
+                                    blapSpaceChildrenComplete = blapSpaceChildrenComplete + spaceId
+                                }
+                            }
+                        }
                         spaceRoomList.spaceRoomsFlow.collect { spaceRooms ->
                             blapSpaceChildren = blapSpaceChildren + (spaceId to spaceRooms.map { it.roomId }.toSet())
                             val voiceIds = spaceRooms.filter { it.roomType.isBlapVoiceRoom() }.map { it.roomId }
@@ -180,7 +193,10 @@ class RoomListPresenter(
                 blapSpaceChildren.forEach { (parentId, children) -> addAll(children.filter { it != parentId }) }
                 spaceFilters.forEach { filter -> addAll(filter.descendants.filter { it != filter.spaceRoom.roomId }) }
             }.intersect(spaceIds.toSet())
-            val allReported = spaceIds.all { it in blapSpaceChildren }
+            // "Reported" now means pagination COMPLETE, not merely first page seen — replacing
+            // the persisted owned set with a partial union un-hid rooms mid-load (visible as
+            // Home rooms popping out, back in, and out again while spaces paginate).
+            val allReported = spaceIds.all { it in blapSpaceChildrenComplete }
             val newOwned = if (allReported) union else blapSpaceOwnedIds + union
             if (newOwned != blapSpaceOwnedIds) {
                 blapSpaceOwnedIds = newOwned
@@ -215,16 +231,58 @@ class RoomListPresenter(
         }
         // Blap: drag-to-arrange mode, entered from the room context menu.
         var blapReorderMode by remember { mutableStateOf(false) }
+        // Blap: DM section "starred view" (favourites only), per space, persisted.
+        var blapDmStarredOnly by remember(selectedSpaceId) {
+            mutableStateOf(sharedPreferences.getBoolean(blapDmStarredKey(selectedSpaceId), false))
+        }
+        // Blap: user-created groups, room → group assignments and the section order, all
+        // per space and device-local (desktop parity: yap_groups / yap_room_groups /
+        // yap_section_order in localStorage).
+        var blapGroups by remember(selectedSpaceId) {
+            mutableStateOf(
+                sharedPreferences.getString(blapGroupsKey(selectedSpaceId), null)
+                    ?.lineSequence()?.filter { it.contains('\t') }
+                    ?.map { line -> BlapGroup(id = line.substringBefore('\t'), name = line.substringAfter('\t')) }
+                    ?.toList().orEmpty()
+            )
+        }
+        var blapRoomGroups by remember(selectedSpaceId) {
+            mutableStateOf(
+                sharedPreferences.getString(blapRoomGroupsKey(selectedSpaceId), null)
+                    ?.lineSequence()?.filter { it.contains('\t') }
+                    ?.associate { line -> RoomId(line.substringBefore('\t')) to line.substringAfter('\t') }
+                    .orEmpty()
+            )
+        }
+        var blapSectionOrder by remember(selectedSpaceId) {
+            mutableStateOf(
+                sharedPreferences.getString(blapSectionOrderKey(selectedSpaceId), null)
+                    ?.split(",")?.filter { it.isNotBlank() }.orEmpty()
+            )
+        }
+        fun persistBlapGroups() {
+            sharedPreferences.edit {
+                putString(blapGroupsKey(selectedSpaceId), blapGroups.joinToString("\n") { "${it.id}\t${it.name}" })
+                putString(blapRoomGroupsKey(selectedSpaceId), blapRoomGroups.entries.joinToString("\n") { "${it.key.value}\t${it.value}" })
+                putString(blapSectionOrderKey(selectedSpaceId), blapSectionOrder.joinToString(","))
+            }
+        }
         // Blap: resolve profiles (display name + avatar) for users in active calls.
         var blapCallUsers by remember { mutableStateOf(emptyMap<UserId, MatrixUser>()) }
         val blapProfileAttempts = remember { mutableSetOf<UserId>() }
         LaunchedEffect(Unit) {
+            // The summaries flow has no buffer: emit() suspends until every collector returns.
+            // Profile fetches therefore must NOT run inline in the collector — sequential
+            // network calls here stalled the whole room-list pipeline, releasing updates in
+            // big bursts (visible as the list lurching). Fetch concurrently off the collector.
             roomListDataSource.roomSummariesFlow.collect { summaries ->
                 val wanted = summaries.flatMap { it.activeRoomCallParticipants }.toSet()
                 for (userId in wanted) {
                     if (!blapProfileAttempts.add(userId)) continue
-                    client.getProfile(userId).getOrNull()?.let { user ->
-                        blapCallUsers = blapCallUsers + (userId to user)
+                    launch {
+                        client.getProfile(userId).getOrNull()?.let { user ->
+                            blapCallUsers = blapCallUsers + (userId to user)
+                        }
                     }
                 }
             }
@@ -267,7 +325,7 @@ class RoomListPresenter(
                 }
                 RoomListEvent.ToggleSearchResults -> searchState.eventSink(RoomListSearchEvent.ToggleSearchVisibility)
                 is RoomListEvent.ShowContextMenu -> {
-                    coroutineScope.showContextMenu(event, contextMenu)
+                    coroutineScope.showContextMenu(event, contextMenu, blapRoomGroups[event.roomSummary.roomId])
                 }
                 is RoomListEvent.HideContextMenu -> {
                     contextMenu.value = RoomListState.ContextMenu.Hidden
@@ -290,8 +348,48 @@ class RoomListPresenter(
                 }
                 is RoomListEvent.ShowDeclineInviteMenu -> declineInviteMenu.value = RoomListState.DeclineInviteMenu.Shown(event.roomSummary)
                 RoomListEvent.HideDeclineInviteMenu -> declineInviteMenu.value = RoomListState.DeclineInviteMenu.Hidden
+                is RoomListEvent.BlapMoveSection -> {
+                    val order = blapSectionOrder(blapSectionOrder, blapGroups).toMutableList()
+                    val from = order.indexOf(event.key)
+                    val to = from + event.delta
+                    if (from >= 0 && to in order.indices) {
+                        order.add(to, order.removeAt(from))
+                        blapSectionOrder = order
+                        persistBlapGroups()
+                    }
+                }
+                is RoomListEvent.BlapCreateGroup -> {
+                    val name = event.name.trim()
+                    if (name.isNotEmpty()) {
+                        val id = BLAP_GROUP_PREFIX + System.currentTimeMillis().toString(36)
+                        blapGroups = blapGroups + BlapGroup(id = id, name = name)
+                        persistBlapGroups()
+                    }
+                }
+                is RoomListEvent.BlapRenameGroup -> {
+                    val name = event.name.trim()
+                    if (name.isNotEmpty()) {
+                        blapGroups = blapGroups.map { if (it.id == event.id) it.copy(name = name) else it }
+                        persistBlapGroups()
+                    }
+                }
+                is RoomListEvent.BlapDeleteGroup -> {
+                    // Rooms in the group go back to their natural sections.
+                    blapGroups = blapGroups.filterNot { it.id == event.id }
+                    blapRoomGroups = blapRoomGroups.filterValues { it != event.id }
+                    blapSectionOrder = blapSectionOrder.filterNot { it == event.id }
+                    persistBlapGroups()
+                }
+                is RoomListEvent.BlapSetRoomGroup -> {
+                    blapRoomGroups = if (event.groupId == null) {
+                        blapRoomGroups - event.roomId
+                    } else {
+                        blapRoomGroups + (event.roomId to event.groupId)
+                    }
+                    persistBlapGroups()
+                }
                 is RoomListEvent.BlapToggleSection -> {
-                    val key = event.section.key
+                    val key = event.key
                     blapCollapsedSections = if (key in blapCollapsedSections) {
                         blapCollapsedSections - key
                     } else {
@@ -307,6 +405,10 @@ class RoomListPresenter(
                 }
                 is RoomListEvent.BlapSetReorderMode -> {
                     blapReorderMode = event.enabled
+                }
+                RoomListEvent.BlapToggleDmStarred -> {
+                    blapDmStarredOnly = !blapDmStarredOnly
+                    sharedPreferences.edit { putBoolean(blapDmStarredKey(selectedSpaceId), blapDmStarredOnly) }
                 }
                 RoomListEvent.BlapInstallUpdate -> {
                     val info = blapUpdateInfo
@@ -329,6 +431,11 @@ class RoomListPresenter(
             }
         }
 
+        // updateFilter tears the dynamic room list down to one page and refills it — applying
+        // it once per space-pagination tick during startup is the single biggest source of
+        // room-list jitter. Skip semantically identical filters entirely and debounce the
+        // rest (a restarted effect cancels the pending apply).
+        var blapLastAppliedFilter by remember { mutableStateOf<RoomListFilter?>(null) }
         LaunchedEffect(filtersState.filterSelectionStates, spaceFiltersState.selectedFilter(), blapSpaceChildren, spaceFilters) {
             val selectedFilters = filtersState.selectedFilters().map { filter -> filter.into() }
             // Blap: union the space's real child list into the SDK's descendants — bridge
@@ -351,9 +458,15 @@ class RoomListPresenter(
                         if (id in blapSpaceChildren || id in descendantsBySpace) queue += id
                     }
                 }
-                RoomListFilter.Identifiers(ids.toList())
+                // Invites are exempt from the space filter: a brand-new invite is not a child
+                // of any space, so it was completely invisible while a space was selected —
+                // exactly how a pending chat request went unnoticed for a day.
+                RoomListFilter.Any(listOf(RoomListFilter.Identifiers(ids.toList()), RoomListFilter.Invite))
             }
             val allFilters = RoomListFilter.All(selectedFilters + listOfNotNull(selectedSpaceFilter))
+            if (allFilters == blapLastAppliedFilter) return@LaunchedEffect
+            if (blapLastAppliedFilter != null && selectedSpaceFilter != null) delay(400)
+            blapLastAppliedFilter = allFilters
             roomListDataSource.updateFilter(allFilters)
         }
 
@@ -371,8 +484,13 @@ class RoomListPresenter(
             blapManualOrder,
             blapCallUsers,
             blapReorderMode,
-            blapHiddenAtHome,
-            blapUpdateInfo?.let { info ->
+            blapDmStarredOnly,
+            blapInSpace = selectedSpaceId != null,
+            blapGroups = blapGroups,
+            blapRoomGroups = blapRoomGroups,
+            blapSectionOrder = blapSectionOrder,
+            blapHiddenAtHome = blapHiddenAtHome,
+            blapUpdateBanner = blapUpdateInfo?.let { info ->
                 BlapUpdateBannerState(
                     version = info.version,
                     downloading = blapUpdateDownloading,
@@ -393,6 +511,7 @@ class RoomListPresenter(
             hideInvitesAvatars = hideInvitesAvatar,
             canReportRoom = canReportRoom,
             blapNestedSpaceIds = blapNestedSpaceIds.toImmutableSet(),
+            blapGroups = blapGroups.toImmutableList(),
             eventSink = ::handleEvent,
         )
     }
@@ -436,6 +555,14 @@ class RoomListPresenter(
 
     private fun blapOrderKey(spaceId: RoomId?) = "blap_room_order_" + (spaceId?.value ?: "all")
 
+    private fun blapDmStarredKey(spaceId: RoomId?) = "blap_dm_starred_" + (spaceId?.value ?: "all")
+
+    private fun blapGroupsKey(spaceId: RoomId?) = "blap_groups_" + (spaceId?.value ?: "all")
+
+    private fun blapRoomGroupsKey(spaceId: RoomId?) = "blap_room_groups_" + (spaceId?.value ?: "all")
+
+    private fun blapSectionOrderKey(spaceId: RoomId?) = "blap_section_order_" + (spaceId?.value ?: "all")
+
     private companion object {
         const val BLAP_VOICE_ROOMS_KEY = "blap_voice_room_ids"
         const val BLAP_SPACE_OWNED_KEY = "blap_space_owned_room_ids"
@@ -453,6 +580,11 @@ class RoomListPresenter(
         blapManualOrder: List<RoomId>,
         blapCallUsers: Map<UserId, MatrixUser>,
         blapReorderMode: Boolean,
+        blapDmStarredOnly: Boolean,
+        blapInSpace: Boolean,
+        blapGroups: List<BlapGroup>,
+        blapRoomGroups: Map<RoomId, String>,
+        blapSectionOrder: List<String>,
         blapHiddenAtHome: Set<RoomId>,
         blapUpdateBanner: BlapUpdateBannerState?,
     ): RoomListContentState {
@@ -500,6 +632,11 @@ class RoomListPresenter(
                     blapManualOrder = blapManualOrder.toImmutableList(),
                     blapCallUsers = blapCallUsers.toImmutableMap(),
                     blapReorderMode = blapReorderMode,
+                    blapDmStarredOnly = blapDmStarredOnly,
+                    blapInSpace = blapInSpace,
+                    blapGroups = blapGroups.toImmutableList(),
+                    blapRoomGroups = blapRoomGroups.toImmutableMap(),
+                    blapSectionOrder = blapSectionOrder.toImmutableList(),
                     blapUpdateBanner = blapUpdateBanner,
                 )
             }
@@ -507,13 +644,18 @@ class RoomListPresenter(
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun CoroutineScope.showContextMenu(event: RoomListEvent.ShowContextMenu, contextMenuState: MutableState<RoomListState.ContextMenu>) = launch {
+    private fun CoroutineScope.showContextMenu(
+        event: RoomListEvent.ShowContextMenu,
+        contextMenuState: MutableState<RoomListState.ContextMenu>,
+        blapGroupId: String?,
+    ) = launch {
         val initialState = RoomListState.ContextMenu.Shown(
             roomId = event.roomSummary.roomId,
             roomName = event.roomSummary.name,
             isDm = event.roomSummary.isDm,
             isFavorite = event.roomSummary.isFavorite,
             hasNewContent = event.roomSummary.hasNewContent,
+            blapGroupId = blapGroupId,
         )
         contextMenuState.value = initialState
 

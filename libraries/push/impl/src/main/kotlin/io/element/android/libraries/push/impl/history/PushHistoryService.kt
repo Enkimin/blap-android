@@ -47,6 +47,11 @@ interface PushHistoryService {
     suspend fun getPendingPushRequests(sessionId: SessionId, since: Instant?): Result<List<PushRequest>>
 
     /**
+     * Gets the [PushRequest] for a given [SessionId] and [EventId], if one exists.
+     */
+    suspend fun getPushRequest(sessionId: SessionId, eventId: EventId): Result<PushRequest?>
+
+    /**
      * Removes the oldest push requests for a [SessionId].
      */
     suspend fun removeOldPushRequests(sessionId: SessionId): Result<Unit>

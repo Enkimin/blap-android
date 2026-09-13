@@ -52,7 +52,9 @@ class RoomListViewTest : RobolectricTest() {
 
         eventsRecorder.assertList(
             listOf(
-                RoomListEvent.UpdateVisibleRange(0..5),
+                // Blap: the sections layout adds a TEXT CHANNELS header item above the rooms.
+                // Blap: the trailing "New group" row is one more list item.
+                RoomListEvent.UpdateVisibleRange(0..7),
             )
         )
     }
@@ -147,6 +149,7 @@ class RoomListViewTest : RobolectricTest() {
         }
     }
 
+    @Config(qualifiers = "h1024dp")
     @Test
     fun `clicking on a room invokes the expected callback`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<RoomListEvent>()
@@ -171,6 +174,7 @@ class RoomListViewTest : RobolectricTest() {
         eventsRecorder.assertEmpty()
     }
 
+    @Config(qualifiers = "h1024dp")
     @Test
     fun `clicking on a room twice invokes the expected callback only once`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<RoomListEvent>()
@@ -194,6 +198,7 @@ class RoomListViewTest : RobolectricTest() {
         eventsRecorder.assertEmpty()
     }
 
+    @Config(qualifiers = "h1024dp")
     @Test
     fun `long clicking on a room emits the expected Event`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<RoomListEvent>()
@@ -278,6 +283,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setRoomListView(
         HomeView(
             homeState = aHomeState(roomListState = state),
             onRoomClick = onRoomClick,
+            onMessageClick = { _, _ -> },
             onSettingsClick = onSettingsClick,
             onSetUpRecoveryClick = onSetUpRecoveryClick,
             onConfirmRecoveryKeyClick = onConfirmRecoveryKeyClick,

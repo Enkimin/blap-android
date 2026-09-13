@@ -29,6 +29,8 @@ class FakePushHistoryService(
     private val replacePushRequests: (List<PushRequest>) -> Result<Unit> = { lambdaError() },
     private val getPendingPushRequests: (SessionId, Instant?) -> Result<List<PushRequest>> = { _, _ -> lambdaError() },
     private val removeOldPushRequests: (SessionId) -> Result<Unit> = { lambdaError() },
+    // Defaults to "no existing request" so existing tests exercise the first-delivery path.
+    private val getPushRequest: (SessionId, EventId) -> Result<PushRequest?> = { _, _ -> Result.success(null) },
 ) : PushHistoryService {
     override fun onPushResult(
         providerInfo: String,
@@ -64,5 +66,9 @@ class FakePushHistoryService(
 
     override suspend fun removeOldPushRequests(sessionId: SessionId): Result<Unit> {
         return removeOldPushRequests.invoke(sessionId)
+    }
+
+    override suspend fun getPushRequest(sessionId: SessionId, eventId: EventId): Result<PushRequest?> {
+        return getPushRequest.invoke(sessionId, eventId)
     }
 }

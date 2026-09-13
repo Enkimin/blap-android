@@ -83,6 +83,8 @@ import io.element.android.features.messages.impl.timeline.aTimelineState
 import io.element.android.features.messages.impl.timeline.components.CallMenuItem
 import io.element.android.features.messages.impl.timeline.components.customreaction.CustomReactionBottomSheet
 import io.element.android.features.messages.impl.timeline.components.customreaction.CustomReactionEvent
+import io.element.android.features.messages.impl.blapsearch.BlapRoomSearchEvent
+import io.element.android.features.messages.impl.blapsearch.BlapRoomSearchView
 import io.element.android.features.messages.impl.timeline.components.reactionsummary.ReactionSummaryEvent
 import io.element.android.features.messages.impl.timeline.components.reactionsummary.ReactionSummaryView
 import io.element.android.features.messages.impl.timeline.components.receipt.bottomsheet.ReadReceiptBottomSheet
@@ -213,8 +215,10 @@ fun MessagesView(
     }
 
     val expandableState = rememberExpandableBottomSheetLayoutState()
+    // Blap: Box parent so the in-chat search can overlay the whole screen.
+    Box(modifier = modifier.fillMaxSize()) {
     ExpandableBottomSheetLayout(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .imePadding()
             .systemBarsPadding()
@@ -247,6 +251,15 @@ fun MessagesView(
                             onBackClick = { hidingKeyboard { onBackClick() } },
                             onRoomDetailsClick = { hidingKeyboard { onRoomDetailsClick() } },
                             menuActions = {
+                                // Blap: in-chat search (Discord-style)
+                                Icon(
+                                    modifier = Modifier.clickable {
+                                        hidingKeyboard { state.blapSearchState.eventSink(BlapRoomSearchEvent.Toggle) }
+                                    },
+                                    imageVector = CompoundIcons.Search(),
+                                    contentDescription = stringResource(CommonStrings.action_search),
+                                )
+                                Spacer(Modifier.width(8.dp))
                                 MessagesMenuActions(
                                     displayThreads = state.timelineState.timelineMode !is Timeline.Mode.Thread && state.threads.hasThreads,
                                     roomCallState = state.roomCallState,
@@ -375,6 +388,16 @@ fun MessagesView(
         },
         maxBottomSheetContentHeight = maxComposerHeightPx.toDp(),
     )
+
+    // Blap: in-chat search overlay (Discord-style); tap a result to jump the timeline.
+    BlapRoomSearchView(
+        state = state.blapSearchState,
+        onResultClick = { eventId ->
+            state.blapSearchState.eventSink(BlapRoomSearchEvent.Toggle)
+            state.timelineState.eventSink(TimelineEvent.FocusOnEvent(eventId))
+        },
+    )
+    }
 
     var endPollConfirmingEvent: TimelineItem.Event? by remember { mutableStateOf(null) }
 

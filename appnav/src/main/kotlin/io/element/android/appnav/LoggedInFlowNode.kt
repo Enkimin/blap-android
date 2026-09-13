@@ -190,18 +190,27 @@ class LoggedInFlowNode(
                 val now = Instant.now()
                 val elapsedTimeSinceReceived = Duration.between(receivedAt, now).toKotlinDuration()
 
-                // Discard the incoming verification request if it has timed out
-                if (elapsedTimeSinceReceived > 2.minutes) {
+                // Discard the incoming verification request if it has timed out.
+                // Blap: upstream discarded after 2 minutes in background, so verifying from
+                // another device silently showed nothing if the phone wasn't opened at once.
+                // Verification requests are valid for ~10 minutes protocol-side — match that.
+                if (elapsedTimeSinceReceived > 10.minutes) {
                     Timber.w("Incoming verification request ${verificationRequest.details.flowId} discarded due to timeout.")
                     return@launch
                 }
 
                 // Wait for the RoomList UI to be ready so the incoming verification screen can be displayed on top of it
                 // Otherwise, the RoomList UI may be incorrectly displayed on top
-                withTimeout(5.seconds) {
-                    backstack.elements.first { elements ->
-                        elements.any { it.key.navTarget == NavTarget.Home }
+                // Blap: an uncaught timeout here crashed this coroutine and silently dropped
+                // the request on slow cold starts — show the screen anyway once the wait ends.
+                runCatching {
+                    withTimeout(5.seconds) {
+                        backstack.elements.first { elements ->
+                            elements.any { it.key.navTarget == NavTarget.Home }
+                        }
                     }
+                }.onFailure {
+                    Timber.w("Room list not ready after 5s, showing incoming verification anyway")
                 }
 
                 backstack.singleTop(NavTarget.IncomingVerificationRequest(verificationRequest))
@@ -330,11 +339,12 @@ class LoggedInFlowNode(
             }
             NavTarget.Home -> {
                 val callback = object : HomeEntryPoint.Callback {
-                    override fun navigateToRoom(roomId: RoomId, joinedRoom: JoinedRoom?) {
+                    override fun navigateToRoom(roomId: RoomId, joinedRoom: JoinedRoom?, eventId: EventId?) {
                         lifecycleScope.launch {
                             attachRoom(
                                 roomIdOrAlias = roomId.toRoomIdOrAlias(),
-                                initialElement = RoomNavigationTarget.Root(joinedRoom = joinedRoom),
+                                // Blap: eventId focuses the timeline on a search result.
+                                initialElement = RoomNavigationTarget.Root(eventId = eventId, joinedRoom = joinedRoom),
                                 clearBackstack = false,
                             )
                         }

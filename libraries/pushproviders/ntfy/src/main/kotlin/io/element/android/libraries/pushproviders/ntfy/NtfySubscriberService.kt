@@ -194,6 +194,13 @@ class NtfySubscriberService : Service() {
         val frame = runCatching { json.decodeFromString<NtfyFrame>(text) }.getOrNull() ?: return
         if (frame.event != "message" || frame.topic == null || frame.message == null) return
         if (frame.time > 0) ntfyStore.setLastSeenMessageTime(frame.time)
+        // ntfy's since= filter is INCLUSIVE with whole-second resolution, so every reconnect
+        // replays at least the last delivered message (and we reconnect on every app open and
+        // network change). Deduplicate by ntfy message id instead of risking a gap with since+1.
+        if (frame.id != null && !ntfyStore.markMessageSeen(frame.id)) {
+            Timber.tag(loggerTag.value).d("Skipping replayed message")
+            return
+        }
         val clientSecret = frame.topic.split(",").firstNotNullOfOrNull { ntfyStore.getClientSecretForTopic(it) }
         if (clientSecret == null) {
             Timber.tag(loggerTag.value).w("Message for unknown topic")
@@ -283,6 +290,7 @@ class NtfySubscriberService : Service() {
 
 @Serializable
 internal data class NtfyFrame(
+    @SerialName("id") val id: String? = null,
     @SerialName("event") val event: String? = null,
     @SerialName("topic") val topic: String? = null,
     @SerialName("message") val message: String? = null,

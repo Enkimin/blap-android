@@ -77,6 +77,7 @@ import io.element.android.libraries.matrix.impl.room.join.map
 import io.element.android.libraries.matrix.impl.room.location.map
 import io.element.android.libraries.matrix.impl.room.preview.RoomPreviewInfoMapper
 import io.element.android.libraries.matrix.impl.roomdirectory.RustRoomDirectoryService
+import io.element.android.libraries.matrix.impl.search.RustMessageSearchService
 import io.element.android.libraries.matrix.impl.roomdirectory.map
 import io.element.android.libraries.matrix.impl.roomlist.RoomListFactory
 import io.element.android.libraries.matrix.impl.roomlist.RustRoomListService
@@ -191,6 +192,13 @@ class RustMatrixClient(
 
     override val roomDirectoryService = RustRoomDirectoryService(
         client = innerClient,
+        sessionDispatcher = sessionDispatcher,
+    )
+
+    // Blap: client-side full-text message search (local index, decrypted events).
+    override val messageSearchService = RustMessageSearchService(
+        innerClient = innerClient,
+        sessionCoroutineScope = sessionCoroutineScope,
         sessionDispatcher = sessionDispatcher,
     )
 

@@ -24,6 +24,7 @@ import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.designsystem.utils.CommonDrawables
 import io.element.android.libraries.di.annotations.ApplicationContext
+import io.element.android.libraries.matrix.api.core.BlapBridgeNetwork
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.timeline.item.event.EventType
@@ -196,11 +197,18 @@ class DefaultNotificationCreator(
             isThread = threadId != null,
             roomIsGroup = !roomInfo.isDm,
         )
-        messagingStyle.addMessagesFromEvents(events, imageLoader)
+        // Blap: label bridged-room notifications with their network — bridge ghosts are
+        // detectable from the sender mxid, same rule as the room-list avatar badges.
+        val blapBridgeNetwork = events.firstNotNullOfOrNull { BlapBridgeNetwork.fromUserId(it.senderId.value) }
+        // A redelivered push must not re-append (and re-alert) a message the restored style
+        // already displays; message extras round-trip through extractMessagingStyleFromNotification.
+        val displayedEventIds = messagingStyle.messages.mapNotNull { it.extras.getString(MESSAGE_EVENT_ID) }.toSet()
+        val newEvents = events.filter { it.eventId.value !in displayedEventIds }
+        messagingStyle.addMessagesFromEvents(newEvents, imageLoader)
         return builder
             .setCategory(category)
             .setNumber(events.size)
-            .setOnlyAlertOnce(roomInfo.isUpdated)
+            .setOnlyAlertOnce(roomInfo.isUpdated || newEvents.isEmpty())
             .setWhen(lastMessageTimestamp)
             // MESSAGING_STYLE sets title and content for API 16 and above devices.
             .setStyle(messagingStyle)
@@ -224,6 +232,15 @@ class DefaultNotificationCreator(
                 if (!roomInfo.hasSmartReplyError) {
                     val latestEventId = events.lastOrNull()?.eventId
                     addAction(quickReplyActionFactory.create(roomInfo, latestEventId, threadId))
+                }
+                // Blap: bridged network label + accent (after configureWith so it wins).
+                // The sub-text slot is shared with multi-account disambiguation, which
+                // takes precedence when several sessions are signed in.
+                if (blapBridgeNetwork != null) {
+                    setColor(blapBridgeNetwork.colorArgb.toInt())
+                    if (!notificationAccountParams.showSessionId) {
+                        setSubText(blapBridgeNetwork.displayName)
+                    }
                 }
             }
             .setTicker(tickerText)

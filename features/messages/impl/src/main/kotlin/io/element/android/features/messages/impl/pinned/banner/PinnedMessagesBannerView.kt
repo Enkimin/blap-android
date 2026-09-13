@@ -91,7 +91,8 @@ private fun PinnedMessagesBannerRow(
             .background(color = ElementTheme.colors.bgCanvasDefault)
             .fillMaxWidth()
             .drawBorder(borderColor)
-            .heightIn(min = 64.dp)
+            // Blap: slimmer banner (was 64dp min — took a big bite out of the timeline)
+            .heightIn(min = 40.dp)
             .clickable {
                 if (state is PinnedMessagesBannerState.Loaded) {
                     analyticsService.captureInteraction(Interaction.Name.PinnedMessageBannerClick)
@@ -101,7 +102,7 @@ private fun PinnedMessagesBannerRow(
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer(modifier = Modifier.width(26.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         PinIndicators(
             pinIndex = state.currentPinnedMessageIndex(),
             pinsCount = state.pinnedMessagesCount(),

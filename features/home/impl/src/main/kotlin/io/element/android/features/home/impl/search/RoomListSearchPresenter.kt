@@ -20,12 +20,27 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Inject
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.core.data.tryOrNull
+import io.element.android.libraries.dateformatter.api.DateFormatter
+import io.element.android.libraries.dateformatter.api.DateFormatterMode
+import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.search.MessageSearchResult
+import io.element.android.libraries.matrix.api.timeline.item.event.blapPlainBody
+import io.element.android.libraries.matrix.api.timeline.item.event.getDisambiguatedDisplayName
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.jvm.optionals.getOrNull
 
 @Inject
 class RoomListSearchPresenter(
     private val dataSourceFactory: RoomListSearchDataSource.Factory,
+    private val matrixClient: MatrixClient,
+    private val dateFormatter: DateFormatter,
 ) : Presenter<RoomListSearchState> {
     @Composable
     override fun present(): RoomListSearchState {
@@ -40,7 +55,23 @@ class RoomListSearchPresenter(
 
         LaunchedEffect(searchQuery.text) {
             dataSource.setSearchQuery(searchQuery.text.toString())
+            // Blap: feed the local message-search index too. The effect restarts on every
+            // keystroke, so the delay acts as a debounce for the (heavier) index query.
+            delay(250)
+            matrixClient.messageSearchService.setQuery(searchQuery.text.toString().trim())
         }
+
+        // Blap: message results from the local full-text index, mapped for display.
+        val blapRoomNames = remember { mutableMapOf<RoomId, String?>() }
+        var messageResults by remember {
+            mutableStateOf<ImmutableList<MessageSearchResultItem>>(persistentListOf())
+        }
+        LaunchedEffect(Unit) {
+            matrixClient.messageSearchService.results.collect { results ->
+                messageResults = results.mapNotNull { it.toItem(blapRoomNames) }.toImmutableList()
+            }
+        }
+        val canPaginateMessages by matrixClient.messageSearchService.canPaginate.collectAsState(initial = false)
 
         fun handleEvent(event: RoomListSearchEvent) {
             when (event) {
@@ -54,6 +85,9 @@ class RoomListSearchPresenter(
                 is RoomListSearchEvent.UpdateVisibleRange -> coroutineScope.launch {
                     dataSource.updateVisibleRange(visibleRange = event.range)
                 }
+                RoomListSearchEvent.PaginateMessages -> coroutineScope.launch {
+                    matrixClient.messageSearchService.paginate()
+                }
             }
         }
 
@@ -63,7 +97,25 @@ class RoomListSearchPresenter(
             isSearchActive = isSearchActive,
             query = searchQuery,
             results = searchResults,
+            messageResults = if (searchQuery.text.isBlank()) persistentListOf() else messageResults,
+            canPaginateMessages = canPaginateMessages && searchQuery.text.isNotBlank(),
             eventSink = ::handleEvent,
+        )
+    }
+
+    private suspend fun MessageSearchResult.toItem(roomNames: MutableMap<RoomId, String?>): MessageSearchResultItem? {
+        val senderName = senderProfile.getDisambiguatedDisplayName(senderId)
+        val body = content.blapPlainBody() ?: return null
+        val roomName = roomNames.getOrPut(roomId) {
+            tryOrNull { matrixClient.getRoomInfoFlow(roomId).first().getOrNull()?.name }
+        }
+        return MessageSearchResultItem(
+            roomId = roomId,
+            eventId = eventId,
+            roomName = roomName ?: roomId.value,
+            senderName = senderName,
+            body = body,
+            timestamp = dateFormatter.format(timestamp, DateFormatterMode.TimeOrDate, useRelative = true),
         )
     }
 }

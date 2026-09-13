@@ -41,6 +41,8 @@ data class RoomListState(
     // Blap: spaces that are children of another joined space — desktop shows only root
     // spaces in its rail, so these get no rail entry (see element-web SpaceStore.rootSpaces).
     val blapNestedSpaceIds: ImmutableSet<RoomId> = persistentSetOf(),
+    // Blap: user-created groups of the current space (for the room context menu's "Move to group")
+    val blapGroups: ImmutableList<BlapGroup> = persistentListOf(),
     val eventSink: (RoomListEvent) -> Unit,
 ) {
     val displayFilters = contentState is RoomListContentState.Rooms
@@ -53,6 +55,8 @@ data class RoomListState(
             val isDm: Boolean,
             val isFavorite: Boolean,
             val hasNewContent: Boolean,
+            // Blap: the user group this room currently sits in (null = natural section)
+            val blapGroupId: String? = null,
         ) : ContextMenu
     }
 
@@ -92,6 +96,14 @@ sealed interface RoomListContentState {
         val blapCallUsers: ImmutableMap<UserId, MatrixUser> = persistentMapOf(),
         // Blap: drag-to-arrange mode (whole rows become drag handles, Done exits)
         val blapReorderMode: Boolean = false,
+        // Blap: DM section shows only favourited DMs ("starred view"), per space
+        val blapDmStarredOnly: Boolean = false,
+        // Blap: a real space is selected — DMs live in Home only, so no DM section here
+        val blapInSpace: Boolean = false,
+        // Blap: user-created groups, room → group assignments, and the section order (per space)
+        val blapGroups: ImmutableList<BlapGroup> = persistentListOf(),
+        val blapRoomGroups: ImmutableMap<RoomId, String> = persistentMapOf(),
+        val blapSectionOrder: ImmutableList<String> = persistentListOf(),
         // Blap: in-app update banner (null = no update to offer)
         val blapUpdateBanner: BlapUpdateBannerState? = null,
     ) : RoomListContentState

@@ -12,4 +12,7 @@ sealed interface RoomListSearchEvent {
     data object ToggleSearchVisibility : RoomListSearchEvent
     data object ClearQuery : RoomListSearchEvent
     data class UpdateVisibleRange(val range: IntRange) : RoomListSearchEvent
+
+    // Blap: load more message-search results
+    data object PaginateMessages : RoomListSearchEvent
 }

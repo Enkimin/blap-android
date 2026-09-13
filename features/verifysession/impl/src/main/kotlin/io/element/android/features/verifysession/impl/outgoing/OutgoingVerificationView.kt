@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBarDefaults.topAppBarColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -65,7 +66,10 @@ fun OutgoingVerificationView(
     val step = state.step
     fun cancelOrResetFlow() {
         when (step) {
-            is Step.Canceled -> state.eventSink(OutgoingVerificationViewEvents.Reset)
+            // Blap: leaving a failed verification goes BACK (to the method chooser), not
+            // through a Reset that restarted the same flow — "Done" looping to the start
+            // needed two extra back presses to escape. Retry is its own button now.
+            is Step.Canceled -> onBack()
             Step.Initial -> onBack()
             Step.Completed -> onFinish()
             Step.Ready, is Step.AwaitingOtherDeviceResponse -> state.eventSink(OutgoingVerificationViewEvents.Cancel)
@@ -80,6 +84,13 @@ fun OutgoingVerificationView(
 
     BackHandler {
         cancelOrResetFlow()
+    }
+
+    // Blap: Step.Exit rendered a completely blank page and waited forever — leave the flow.
+    if (step is Step.Exit) {
+        LaunchedEffect(Unit) {
+            onFinish()
+        }
     }
 
     if (step is Step.Loading) {
@@ -263,17 +274,31 @@ private fun OutgoingVerificationBottomMenu(
                     showProgress = isWaiting,
                     onClick = { eventSink(OutgoingVerificationViewEvents.RequestVerification) },
                 )
-                InvisibleButton()
+                if (isWaiting) {
+                    // Blap: waiting for the other device has no protocol timeout, so without
+                    // this the user could only stare at a spinner forever.
+                    TextButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        text = stringResource(CommonStrings.action_cancel),
+                        onClick = { eventSink(OutgoingVerificationViewEvents.Cancel) },
+                    )
+                } else {
+                    InvisibleButton()
+                }
             }
         }
         is Step.Canceled -> {
             VerificationBottomMenu {
                 Button(
                     modifier = Modifier.fillMaxWidth(),
-                    text = stringResource(CommonStrings.action_done),
+                    text = stringResource(CommonStrings.action_retry),
+                    onClick = { eventSink(OutgoingVerificationViewEvents.Reset) },
+                )
+                TextButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    text = stringResource(CommonStrings.action_cancel),
                     onClick = onCancelClick,
                 )
-                InvisibleButton()
             }
         }
         is Step.Ready -> {

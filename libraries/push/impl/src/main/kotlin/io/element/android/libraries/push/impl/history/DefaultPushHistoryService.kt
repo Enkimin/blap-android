@@ -57,6 +57,12 @@ class DefaultPushHistoryService(
         }
     }
 
+    override suspend fun getPushRequest(sessionId: SessionId, eventId: EventId): Result<PushRequest?> {
+        return runCatchingExceptions {
+            pushDatabase.pushRequestQueries.selectBySessionAndEvent(sessionId.value, eventId.value).executeAsOneOrNull()
+        }
+    }
+
     override suspend fun removeOldPushRequests(sessionId: SessionId): Result<Unit> {
         return runCatchingExceptions {
             val keepAmount = 100L

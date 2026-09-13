@@ -15,6 +15,8 @@ import io.element.android.features.messages.impl.crypto.identity.IdentityChangeS
 import io.element.android.features.messages.impl.crypto.identity.IdentityChangeStatePresenter
 import io.element.android.features.messages.impl.crypto.sendfailure.resolve.ResolveVerifiedUserSendFailurePresenter
 import io.element.android.features.messages.impl.crypto.sendfailure.resolve.ResolveVerifiedUserSendFailureState
+import io.element.android.features.messages.impl.blapsearch.BlapRoomSearchPresenter
+import io.element.android.features.messages.impl.blapsearch.BlapRoomSearchState
 import io.element.android.features.messages.impl.link.LinkPresenter
 import io.element.android.features.messages.impl.link.LinkState
 import io.element.android.features.messages.impl.pinned.banner.PinnedMessagesBannerPresenter
@@ -49,6 +51,9 @@ interface MessagesBindsModule {
 
     @Binds
     fun bindLinkPresenter(presenter: LinkPresenter): Presenter<LinkState>
+
+    @Binds
+    fun bindBlapRoomSearchPresenter(presenter: BlapRoomSearchPresenter): Presenter<BlapRoomSearchState>
 
     @Binds
     fun bindCustomReactionPresenter(presenter: CustomReactionPresenter): Presenter<CustomReactionState>
