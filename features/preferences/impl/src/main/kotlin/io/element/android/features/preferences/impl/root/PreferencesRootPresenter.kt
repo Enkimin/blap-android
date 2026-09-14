@@ -25,6 +25,8 @@ import io.element.android.features.preferences.impl.userstatus.UserStatusState
 import io.element.android.features.preferences.impl.utils.ShowDeveloperSettingsProvider
 import io.element.android.features.rageshake.api.RageshakeFeatureAvailability
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.blapupdate.BlapUpdateChecker
+import io.element.android.libraries.blapupdate.BlapUpdateInstaller
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.designsystem.utils.snackbar.collectSnackbarMessageAsState
 import io.element.android.libraries.featureflag.api.FeatureFlagService
@@ -59,6 +61,8 @@ class PreferencesRootPresenter(
     private val sessionStore: SessionStore,
     private val sessionEnterpriseService: SessionEnterpriseService,
     private val userStatusPresenter: Presenter<UserStatusState>,
+    private val blapUpdateChecker: BlapUpdateChecker,
+    private val blapUpdateInstaller: BlapUpdateInstaller,
 ) : Presenter<PreferencesRootState> {
     @Composable
     override fun present(): PreferencesRootState {
@@ -127,6 +131,10 @@ class PreferencesRootPresenter(
 
         val showDeveloperSettings by showDeveloperSettingsProvider.showDeveloperSettings.collectAsState()
 
+        // Blap: manual update check. The chat-list banner only appears on (re)check
+        // timers; this row lets the user ask right now and install from here.
+        var blapUpdate by remember { mutableStateOf<BlapUpdateCheckState>(BlapUpdateCheckState.Idle) }
+
         fun handleEvent(event: PreferencesRootEvent) {
             when (event) {
                 is PreferencesRootEvent.OnVersionInfoClick -> {
@@ -134,6 +142,28 @@ class PreferencesRootPresenter(
                 }
                 is PreferencesRootEvent.SwitchToSession -> coroutineScope.launch {
                     sessionStore.setLatestSession(event.sessionId.value)
+                }
+                PreferencesRootEvent.BlapCheckForUpdate -> {
+                    if (blapUpdate is BlapUpdateCheckState.Checking || blapUpdate is BlapUpdateCheckState.Downloading) return
+                    coroutineScope.launch {
+                        blapUpdate = BlapUpdateCheckState.Checking
+                        val info = blapUpdateChecker.check()
+                        blapUpdate = if (info == null) BlapUpdateCheckState.NoUpdate else BlapUpdateCheckState.Available(info)
+                    }
+                }
+                PreferencesRootEvent.BlapInstallUpdate -> {
+                    val info = when (val current = blapUpdate) {
+                        is BlapUpdateCheckState.Available -> current.info
+                        is BlapUpdateCheckState.Failed -> current.info
+                        else -> return
+                    }
+                    coroutineScope.launch {
+                        blapUpdate = BlapUpdateCheckState.Downloading(info, progress = null)
+                        val result = blapUpdateInstaller.downloadAndInstall(info) { progress ->
+                            blapUpdate = BlapUpdateCheckState.Downloading(info, progress)
+                        }
+                        blapUpdate = if (result.isSuccess) BlapUpdateCheckState.Available(info) else BlapUpdateCheckState.Failed(info)
+                    }
                 }
             }
         }
@@ -157,6 +187,7 @@ class PreferencesRootPresenter(
             showLabsItem = showLabsItem,
             directLogoutState = directLogoutState,
             snackbarMessage = snackbarMessage,
+            blapUpdate = blapUpdate,
             eventSink = ::handleEvent,
         )
     }

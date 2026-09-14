@@ -7,12 +7,15 @@
 
 package io.element.android.libraries.blapupdate
 
+import android.content.Context
+import android.net.ConnectivityManager
 import android.os.Build
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.meta.BuildMeta
+import io.element.android.libraries.di.annotations.ApplicationContext
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -24,6 +27,10 @@ import timber.log.Timber
 data class BlapUpdateInfo(
     val version: String,
     val apkUrl: String,
+    /** APK size as reported by the forge, if known (for "123 MB" hints). */
+    val sizeBytes: Long? = null,
+    /** True when the active network was metered (mobile data) at check time. */
+    val metered: Boolean = false,
 )
 
 fun interface BlapUpdateChecker {
@@ -34,6 +41,7 @@ fun interface BlapUpdateChecker {
 @ContributesBinding(AppScope::class)
 @Inject
 class DefaultBlapUpdateChecker(
+    @ApplicationContext private val context: Context,
     private val okHttpClient: OkHttpClient,
     private val buildMeta: BuildMeta,
     private val coroutineDispatchers: CoroutineDispatchers,
@@ -50,7 +58,17 @@ class DefaultBlapUpdateChecker(
         val asset = release.assets.firstOrNull { abi.isNotEmpty() && it.name.contains(abi) }
             ?: release.assets.firstOrNull { it.name.contains("universal") }
             ?: return@withContext null
-        BlapUpdateInfo(version = remoteVersion, apkUrl = asset.downloadUrl)
+        BlapUpdateInfo(
+            version = remoteVersion,
+            apkUrl = asset.downloadUrl,
+            sizeBytes = asset.size?.takeIf { it > 0 },
+            metered = isOnMeteredNetwork(),
+        )
+    }
+
+    private fun isOnMeteredNetwork(): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        return runCatching { cm.isActiveNetworkMetered }.getOrDefault(false)
     }
 
     private fun fetchLatestRelease(): GiteaRelease? {
@@ -93,4 +111,5 @@ internal data class GiteaRelease(
 internal data class GiteaAsset(
     @SerialName("name") val name: String,
     @SerialName("browser_download_url") val downloadUrl: String,
+    @SerialName("size") val size: Long? = null,
 )

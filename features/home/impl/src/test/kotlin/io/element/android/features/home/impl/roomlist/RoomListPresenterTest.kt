@@ -74,6 +74,8 @@ import io.element.android.libraries.push.test.notifications.FakeNotificationClea
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.services.analytics.test.watchers.FakeAnalyticsColdStartWatcher
+import io.element.android.services.appnavstate.api.AppForegroundStateService
+import io.element.android.services.appnavstate.test.FakeAppForegroundStateService
 import io.element.android.tests.testutils.EventsRecorder
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.consumeItemsUntilPredicate
@@ -668,7 +670,8 @@ class RoomListPresenterTest {
         markRoomAsRead: MarkRoomAsRead? = null,
         sharedPreferences: android.content.SharedPreferences = InMemorySharedPreferences(),
         blapUpdateChecker: BlapUpdateChecker = BlapUpdateChecker { null },
-        blapUpdateInstaller: BlapUpdateInstaller = BlapUpdateInstaller { Result.success(Unit) },
+        blapUpdateInstaller: BlapUpdateInstaller = BlapUpdateInstaller { _, _ -> Result.success(Unit) },
+        appForegroundStateService: AppForegroundStateService = FakeAppForegroundStateService(),
     ) = RoomListPresenter(
         client = client,
         leaveRoomPresenter = { leaveRoomState },
@@ -703,5 +706,6 @@ class RoomListPresenterTest {
         sharedPreferences = sharedPreferences,
         blapUpdateChecker = blapUpdateChecker,
         blapUpdateInstaller = blapUpdateInstaller,
+        appForegroundStateService = appForegroundStateService,
     )
 }

@@ -10,6 +10,7 @@ package io.element.android.features.preferences.impl.root
 
 import io.element.android.features.logout.api.direct.DirectLogoutState
 import io.element.android.features.preferences.impl.userstatus.UserStatusState
+import io.element.android.libraries.blapupdate.BlapUpdateInfo
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.matrix.api.core.DeviceId
 import io.element.android.libraries.matrix.api.user.MatrixUser
@@ -34,7 +35,21 @@ data class PreferencesRootState(
     val showLabsItem: Boolean,
     val directLogoutState: DirectLogoutState,
     val snackbarMessage: SnackbarMessage?,
+    // Blap: manual "Check for updates" row
+    val blapUpdate: BlapUpdateCheckState = BlapUpdateCheckState.Idle,
     val eventSink: (PreferencesRootEvent) -> Unit,
 ) {
     val showBlockedUsersItem = nbOfBlockedUsers > 0
+}
+
+/** Blap: state of the manual update check in Settings. */
+sealed interface BlapUpdateCheckState {
+    data object Idle : BlapUpdateCheckState
+    data object Checking : BlapUpdateCheckState
+
+    /** No newer release found (or the forge couldn't be reached). */
+    data object NoUpdate : BlapUpdateCheckState
+    data class Available(val info: BlapUpdateInfo) : BlapUpdateCheckState
+    data class Downloading(val info: BlapUpdateInfo, val progress: Float?) : BlapUpdateCheckState
+    data class Failed(val info: BlapUpdateInfo) : BlapUpdateCheckState
 }

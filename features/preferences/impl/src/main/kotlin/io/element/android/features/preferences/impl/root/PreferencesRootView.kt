@@ -279,6 +279,7 @@ private fun ColumnScope.GeneralSection(
         leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Info())),
         onClick = onOpenAbout,
     )
+    BlapUpdateRow(state = state.blapUpdate, eventSink = state.eventSink)
     if (state.canReportBug) {
         ListItem(
             headlineContent = { Text(stringResource(id = CommonStrings.common_report_a_problem)) },
@@ -312,6 +313,52 @@ private fun ColumnScope.GeneralSection(
     if (state.showDeveloperSettings) {
         DeveloperPreferencesView(onOpenDeveloperSettings)
     }
+}
+
+/**
+ * Blap: one row that walks through check → result → install. Tapping it checks, or
+ * installs when an update was found; it is inert while checking or downloading.
+ */
+@Composable
+private fun BlapUpdateRow(
+    state: BlapUpdateCheckState,
+    eventSink: (PreferencesRootEvent) -> Unit,
+) {
+    val size = (state as? BlapUpdateCheckState.Available)?.info?.sizeBytes
+        ?: (state as? BlapUpdateCheckState.Failed)?.info?.sizeBytes
+    val sizeText = size?.let { "${(it + 500_000) / 1_000_000} MB" }
+    val headline = when (state) {
+        BlapUpdateCheckState.Idle, BlapUpdateCheckState.NoUpdate, BlapUpdateCheckState.Checking -> "Check for updates"
+        is BlapUpdateCheckState.Available -> "Install Blap ${state.info.version}"
+        is BlapUpdateCheckState.Downloading -> "Downloading Blap ${state.info.version}…" +
+            (state.progress?.let { " ${(it * 100).toInt()}%" } ?: "")
+        is BlapUpdateCheckState.Failed -> "Retry download of Blap ${state.info.version}"
+    }
+    val supporting = when (state) {
+        BlapUpdateCheckState.Idle -> null
+        BlapUpdateCheckState.Checking -> "Checking…"
+        BlapUpdateCheckState.NoUpdate -> "No update found"
+        is BlapUpdateCheckState.Available -> listOfNotNull(
+            sizeText,
+            "you're on mobile data".takeIf { state.info.metered },
+            "the system installer opens after download",
+        ).joinToString(" · ")
+        is BlapUpdateCheckState.Downloading -> null
+        is BlapUpdateCheckState.Failed -> "Download failed — check your connection"
+    }
+    val busy = state is BlapUpdateCheckState.Checking || state is BlapUpdateCheckState.Downloading
+    ListItem(
+        headlineContent = { Text(headline) },
+        supportingContent = supporting?.let { { Text(it) } },
+        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Download())),
+        enabled = !busy,
+        onClick = {
+            when (state) {
+                is BlapUpdateCheckState.Available, is BlapUpdateCheckState.Failed -> eventSink(PreferencesRootEvent.BlapInstallUpdate)
+                else -> eventSink(PreferencesRootEvent.BlapCheckForUpdate)
+            }
+        },
+    )
 }
 
 @Composable

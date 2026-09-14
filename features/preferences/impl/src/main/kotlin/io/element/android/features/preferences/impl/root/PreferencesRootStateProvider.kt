@@ -92,6 +92,7 @@ fun aPreferencesRootState(
     directLogoutState: DirectLogoutState = aDirectLogoutState(),
     userStatusState: UserStatusState? = aUserStatusState(),
     snackbarMessage: SnackbarMessage? = null,
+    blapUpdate: BlapUpdateCheckState = BlapUpdateCheckState.Idle,
     eventSink: (PreferencesRootEvent) -> Unit = {},
 ) = PreferencesRootState(
     myUser = myUser,
@@ -112,5 +113,6 @@ fun aPreferencesRootState(
     directLogoutState = directLogoutState,
     userStatusState = userStatusState,
     snackbarMessage = snackbarMessage,
+    blapUpdate = blapUpdate,
     eventSink = eventSink,
 )

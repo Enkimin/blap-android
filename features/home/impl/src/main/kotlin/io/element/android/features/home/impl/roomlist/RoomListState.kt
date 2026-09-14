@@ -114,4 +114,9 @@ data class BlapUpdateBannerState(
     val version: String,
     val downloading: Boolean = false,
     val failed: Boolean = false,
+    /** Download fraction 0..1 while downloading, null when unknown. */
+    val progress: Float? = null,
+    val sizeBytes: Long? = null,
+    /** Active network was metered (mobile data) when the update was found. */
+    val metered: Boolean = false,
 )

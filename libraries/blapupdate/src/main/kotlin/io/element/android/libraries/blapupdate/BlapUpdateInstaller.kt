@@ -25,8 +25,11 @@ fun interface BlapUpdateInstaller {
     /**
      * Downloads the APK to cache and hands it to the system installer.
      * The user still confirms the install (and, once, allows Blap to install apps).
+     *
+     * @param onProgress called with the downloaded fraction (0..1), or null while the
+     * total size is unknown; the universal APK is ~370 MB so this matters.
      */
-    suspend fun downloadAndInstall(info: BlapUpdateInfo): Result<Unit>
+    suspend fun downloadAndInstall(info: BlapUpdateInfo, onProgress: (Float?) -> Unit): Result<Unit>
 }
 
 @ContributesBinding(AppScope::class)
@@ -36,24 +39,50 @@ class DefaultBlapUpdateInstaller(
     private val okHttpClient: OkHttpClient,
     private val coroutineDispatchers: CoroutineDispatchers,
 ) : BlapUpdateInstaller {
-    override suspend fun downloadAndInstall(info: BlapUpdateInfo): Result<Unit> = withContext(coroutineDispatchers.io) {
-        runCatching {
-            val dir = File(context.cacheDir, "blap-update").apply { mkdirs() }
-            // Only ever keep the APK being installed right now.
-            dir.listFiles()?.forEach { it.delete() }
-            val apk = File(dir, "blap-${info.version}.apk")
-            val request = Request.Builder().url(info.apkUrl).build()
-            okHttpClient.newCall(request).execute().use { response ->
-                check(response.isSuccessful) { "Download failed: HTTP ${response.code}" }
-                val body = checkNotNull(response.body) { "Empty download response" }
-                apk.outputStream().use { output -> body.byteStream().copyTo(output) }
-            }
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            context.startActivity(intent)
-        }.onFailure { Timber.w(it, "Update install failed") }
+    override suspend fun downloadAndInstall(info: BlapUpdateInfo, onProgress: (Float?) -> Unit): Result<Unit> =
+        withContext(coroutineDispatchers.io) {
+            runCatching {
+                val dir = File(context.cacheDir, "blap-update").apply { mkdirs() }
+                // Only ever keep the APK being installed right now.
+                dir.listFiles()?.forEach { it.delete() }
+                val apk = File(dir, "blap-${info.version}.apk")
+                val request = Request.Builder().url(info.apkUrl).build()
+                onProgress(null)
+                okHttpClient.newCall(request).execute().use { response ->
+                    check(response.isSuccessful) { "Download failed: HTTP ${response.code}" }
+                    val body = checkNotNull(response.body) { "Empty download response" }
+                    val total = body.contentLength().takeIf { it > 0 } ?: info.sizeBytes ?: -1L
+                    apk.outputStream().use { output ->
+                        val buffer = ByteArray(DOWNLOAD_BUFFER_SIZE)
+                        var copied = 0L
+                        var lastReported = -1
+                        val input = body.byteStream()
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            output.write(buffer, 0, read)
+                            copied += read
+                            if (total > 0) {
+                                // Report in whole percents only — the UI doesn't need more.
+                                val percent = (copied * 100 / total).toInt()
+                                if (percent != lastReported) {
+                                    lastReported = percent
+                                    onProgress(percent / 100f)
+                                }
+                            }
+                        }
+                    }
+                }
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
+                val intent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(intent)
+            }.onFailure { Timber.w(it, "Update install failed") }
+        }
+
+    private companion object {
+        const val DOWNLOAD_BUFFER_SIZE = 64 * 1024
     }
 }

@@ -16,6 +16,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -68,6 +69,7 @@ import io.element.android.libraries.push.api.battery.BatteryOptimizationState
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analytics.api.watchers.AnalyticsColdStartWatcher
 import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
+import io.element.android.services.appnavstate.api.AppForegroundStateService
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toImmutableSet
@@ -76,6 +78,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -102,6 +105,7 @@ class RoomListPresenter(
     private val sharedPreferences: SharedPreferences,
     private val blapUpdateChecker: BlapUpdateChecker,
     private val blapUpdateInstaller: BlapUpdateInstaller,
+    private val appForegroundStateService: AppForegroundStateService,
 ) : Presenter<RoomListState> {
     private val encryptionService = client.encryptionService
 
@@ -293,11 +297,25 @@ class RoomListPresenter(
         var blapUpdateInfo by remember { mutableStateOf<BlapUpdateInfo?>(null) }
         var blapUpdateDownloading by remember { mutableStateOf(false) }
         var blapUpdateFailed by remember { mutableStateOf(false) }
+        var blapUpdateProgress by remember { mutableStateOf<Float?>(null) }
+        // Check on cold start and again whenever the app returns to the foreground after
+        // BLAP_UPDATE_RECHECK_MS. The push service keeps the process alive for days, so a
+        // once-per-process check quietly missed releases. (No delay()-based timer here —
+        // molecule tests run on virtual time and would spin it.)
+        var blapLastUpdateCheck by remember { mutableLongStateOf(0L) }
         LaunchedEffect(Unit) {
-            val info = blapUpdateChecker.check()
-            if (info != null && info.version != sharedPreferences.getString(BLAP_UPDATE_DISMISSED_KEY, null)) {
-                blapUpdateInfo = info
-            }
+            appForegroundStateService.isInForeground
+                .filter { it }
+                .collect {
+                    val now = System.currentTimeMillis()
+                    if (now - blapLastUpdateCheck < BLAP_UPDATE_RECHECK_MS) return@collect
+                    blapLastUpdateCheck = now
+                    val info = blapUpdateChecker.check()
+                    if (info != null && info.version != sharedPreferences.getString(BLAP_UPDATE_DISMISSED_KEY, null)) {
+                        // Don't replace a banner mid-download.
+                        if (!blapUpdateDownloading) blapUpdateInfo = info
+                    }
+                }
         }
 
         var securityBannerDismissed by rememberSaveable { mutableStateOf(false) }
@@ -416,8 +434,10 @@ class RoomListPresenter(
                         coroutineScope.launch {
                             blapUpdateDownloading = true
                             blapUpdateFailed = false
-                            val result = blapUpdateInstaller.downloadAndInstall(info)
+                            blapUpdateProgress = null
+                            val result = blapUpdateInstaller.downloadAndInstall(info) { blapUpdateProgress = it }
                             blapUpdateDownloading = false
+                            blapUpdateProgress = null
                             blapUpdateFailed = result.isFailure
                         }
                     }
@@ -495,6 +515,9 @@ class RoomListPresenter(
                     version = info.version,
                     downloading = blapUpdateDownloading,
                     failed = blapUpdateFailed,
+                    progress = blapUpdateProgress,
+                    sizeBytes = info.sizeBytes,
+                    metered = info.metered,
                 )
             },
         )
@@ -568,6 +591,9 @@ class RoomListPresenter(
         const val BLAP_SPACE_OWNED_KEY = "blap_space_owned_room_ids"
         const val BLAP_NESTED_SPACES_KEY = "blap_nested_space_ids"
         const val BLAP_UPDATE_DISMISSED_KEY = "blap_update_dismissed_version"
+
+        /** Re-check for updates on foreground at most this often (6h). */
+        const val BLAP_UPDATE_RECHECK_MS = 6L * 60 * 60 * 1000
     }
 
     @Composable

@@ -55,6 +55,7 @@ dependencies {
     implementation(projects.features.leaveroom.api)
     implementation(projects.features.rageshake.api)
     implementation(projects.services.analytics.api)
+    implementation(projects.services.appnavstate.api)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.haze)
     implementation(libs.reorderable)
@@ -81,5 +82,6 @@ dependencies {
     testImplementation(projects.libraries.sessionStorage.test)
     testImplementation(projects.libraries.push.test)
     testImplementation(projects.services.analytics.test)
+    testImplementation(projects.services.appnavstate.test)
     testImplementation(projects.services.toolbox.test)
 }
