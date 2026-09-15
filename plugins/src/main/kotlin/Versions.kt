@@ -40,7 +40,7 @@ private const val versionMinor = 0
 private const val versionPatch = 8
 
 // Dev-test suffix for pre-release sideload builds; set to "" for real releases.
-private const val versionSuffix = "-devtest3"
+private const val versionSuffix = "-devtest4"
 
 object Versions {
     /**
