@@ -36,11 +36,11 @@ import org.gradle.jvm.toolchain.JavaLanguageVersion
  * from these and must only grow (max 2 digits for minor/patch).
  */
 private const val versionMajor = 1
-private const val versionMinor = 0
-private const val versionPatch = 8
+private const val versionMinor = 1
+private const val versionPatch = 0
 
 // Dev-test suffix for pre-release sideload builds; set to "" for real releases.
-private const val versionSuffix = "-devtest4"
+private const val versionSuffix = ""
 
 object Versions {
     /**
