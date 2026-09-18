@@ -14,6 +14,9 @@ hardcoded to any particular server.
 - **Discord-style home** — a space (server) rail with root spaces only, and the chat list
   grouped into collapsible **Text / Voice / Direct Messages** sections with per-server
   drag-to-arrange ordering. Rooms that live in a server stay out of Home.
+- **Your own sections** — create custom groups alongside Text / Voice / DMs, move chats into
+  them from the long-press menu, rename or delete them from the section header, and reorder
+  sections per server or on Home.
 - **In-chat search** — search icon in every room, with Discord-style **Text / Images / Links**
   tabs; results jump straight to the message. Global message search lives in the chat-list
   search too, powered by a local full-text index over your decrypted history.
