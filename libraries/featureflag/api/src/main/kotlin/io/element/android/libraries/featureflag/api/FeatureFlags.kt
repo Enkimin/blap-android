@@ -167,9 +167,11 @@ enum class FeatureFlags(
         key = "feature.new_timeline_event_renderer",
         title = "New timeline event renderer",
         description = "Render formatted message bodies natively with Jetpack Compose instead of the rich text editor view.",
-        defaultValue = { false },
+        // Blap: on by default (real code blocks: monospace, horizontal scroll, long-press to
+        // copy); kept switchable in Labs as a fallback to the legacy renderer.
+        defaultValue = { true },
         isFinished = false,
-        isInLabs = false,
+        isInLabs = true,
     ),
     NativeCall(
         key = "feature.native_call",

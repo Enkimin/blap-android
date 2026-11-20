@@ -90,6 +90,20 @@ class DefaultHtmlMessageParserTest : RobolectricTest() {
     }
 
     @Test
+    fun `Blap spoilers are annotated, in both the raw and the rewritten form`() {
+        val document = parse(
+            """<p>a <span data-mx-spoiler>secret</span> b <a href="blapspoiler://0">other</a></p>"""
+        )
+        val paragraph = document.children.single() as ParagraphNode
+        assertThat(paragraph.text.text).isEqualTo("a secret b other")
+        val spoilers = paragraph.text.getStringAnnotations(HtmlMessageParser.SPOILER_ANNOTATION_TAG, 0, paragraph.text.length)
+        assertThat(spoilers.map { paragraph.text.text.substring(it.start, it.end) }).containsExactly("secret", "other").inOrder()
+        assertThat(spoilers.map { it.item }.toSet()).hasSize(2)
+        // A spoiler is not a link
+        assertThat(paragraph.text.getStringAnnotations(HtmlMessageParser.LINK_ANNOTATION_TAG, 0, paragraph.text.length)).isEmpty()
+    }
+
+    @Test
     fun `blockquote wraps its block children`() {
         val document = parse("<blockquote><p>Quoted</p></blockquote>")
         val quote = document.children.single() as QuoteNode

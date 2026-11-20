@@ -37,6 +37,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -90,6 +91,7 @@ import io.element.android.libraries.htmlrenderer.api.DocumentNode
 import io.element.android.libraries.htmlrenderer.api.HeaderNode
 import io.element.android.libraries.htmlrenderer.api.HtmlMessageParser.Companion.INLINE_CODE_ANNOTATION_TAG
 import io.element.android.libraries.htmlrenderer.api.HtmlMessageParser.Companion.LINK_ANNOTATION_TAG
+import io.element.android.libraries.htmlrenderer.api.HtmlMessageParser.Companion.SPOILER_ANNOTATION_TAG
 import io.element.android.libraries.htmlrenderer.api.ListNode
 import io.element.android.libraries.htmlrenderer.api.LocalMentionDisplayNames
 import io.element.android.libraries.htmlrenderer.api.MentionNodeContent
@@ -272,9 +274,15 @@ private fun TextBlock(
     val linkColor = ElementTheme.colors.textLinkExternal
     val codeBackgroundColor = ElementTheme.colors.bgSubtleSecondary
     val codeBorderColor = ElementTheme.colors.borderInteractiveSecondary
-    val styledText = remember(text, linkColor) {
+    // Blap: MSC2010 spoilers stay obscured until tapped; the revealed set resets when the
+    // item leaves composition.
+    val revealedSpoilers = remember(text) { mutableStateOf(emptySet<String>()) }
+    val spoilerHiddenColor = ElementTheme.colors.textSecondary
+    val spoilerRevealedBackground = ElementTheme.colors.bgSubtleSecondary
+    val styledText = remember(text, linkColor, revealedSpoilers.value, spoilerHiddenColor, spoilerRevealedBackground) {
         text.linkify(SpanStyle(color = linkColor))
             .applyLinkStyles(linkColor = linkColor)
+            .applySpoilerStyles(revealedSpoilers.value, spoilerHiddenColor, spoilerRevealedBackground)
     }
     val resolvedInlineContent = rememberMentionInlineContent(inlineContent, context)
     val layoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -282,7 +290,7 @@ private fun TextBlock(
         text = styledText,
         modifier = modifier
             .drawInlineCodeBackgrounds(styledText, layoutResult, codeBackgroundColor, codeBorderColor, LocalDensity.current)
-            .linkTapHandler(styledText, layoutResult, context),
+            .linkTapHandler(styledText, layoutResult, context, revealedSpoilers),
         style = textStyle,
         color = ElementTheme.colors.textPrimary,
         inlineContent = resolvedInlineContent,
@@ -316,8 +324,10 @@ private fun CodeBlockView(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
-            .border(width = 1.dp, color = ElementTheme.colors.borderInteractiveSecondary, shape = RoundedCornerShape(8.dp))
-            .background(ElementTheme.colors.bgSubtleSecondary)
+            // Blap: inset look — the darkest canvas colour under a quiet border reads clearly on
+            // both the bubble and the timeline surface.
+            .border(width = 1.dp, color = ElementTheme.colors.borderDisabled, shape = RoundedCornerShape(8.dp))
+            .background(ElementTheme.colors.bgCanvasDefault)
             .height(IntrinsicSize.Min)
             .combinedClickable(
                 interactionSource = null,
@@ -355,7 +365,7 @@ private fun CodeBlockView(
                     .matchParentSize()
                     .background(
                         brush = Brush.horizontalGradient(
-                            colors = listOf(ElementTheme.colors.bgSubtleTertiary.copy(alpha = alpha), Color.Transparent),
+                            colors = listOf(ElementTheme.colors.bgCanvasDefault.copy(alpha = alpha), Color.Transparent),
                             startX = 0f,
                             endX = CodeBlockFadingEdgeWidth.toPx(),
                         )
@@ -367,7 +377,7 @@ private fun CodeBlockView(
                     .matchParentSize()
                     .background(
                         brush = Brush.horizontalGradient(
-                            colors = listOf(Color.Transparent, ElementTheme.colors.bgSubtleTertiary.copy(alpha = 1f - alpha)),
+                            colors = listOf(Color.Transparent, ElementTheme.colors.bgCanvasDefault.copy(alpha = 1f - alpha)),
                             startX = scrollState.viewportSize - CodeBlockFadingEdgeWidth.toPx(),
                             endX = scrollState.viewportSize.toFloat(),
                         )
@@ -511,6 +521,30 @@ private fun buildMentionInlineContent(
     }.toImmutableMap()
 }
 
+/**
+ * Blap: obscures the spoiler-annotated ranges that are not in [revealed] (same colour for text and
+ * background), and gives revealed ones a subtle background so they stay recognisable.
+ */
+private fun AnnotatedString.applySpoilerStyles(
+    revealed: Set<String>,
+    hiddenColor: Color,
+    revealedBackground: Color,
+): AnnotatedString {
+    val spoilerRanges = getStringAnnotations(SPOILER_ANNOTATION_TAG, 0, length)
+    if (spoilerRanges.isEmpty()) return this
+    return buildAnnotatedString {
+        append(this@applySpoilerStyles)
+        spoilerRanges.forEach { range ->
+            val style = if (range.item in revealed) {
+                SpanStyle(background = revealedBackground)
+            } else {
+                SpanStyle(color = hiddenColor, background = hiddenColor)
+            }
+            addStyle(style, range.start, range.end)
+        }
+    }
+}
+
 /** Overlays the theme-dependent link color onto the link-annotated ranges. */
 private fun AnnotatedString.applyLinkStyles(linkColor: Color): AnnotatedString {
     val linkRanges = getStringAnnotations(LINK_ANNOTATION_TAG, 0, length)
@@ -597,10 +631,29 @@ private fun Modifier.linkTapHandler(
     text: AnnotatedString,
     layoutResult: State<TextLayoutResult?>,
     context: RenderContext,
+    revealedSpoilers: MutableState<Set<String>>,
 ): Modifier = pointerInput(text) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = true)
-        val (url, urlText) = layoutResult.value?.urlAt(down.position, text) ?: return@awaitEachGesture
+        val layout = layoutResult.value ?: return@awaitEachGesture
+        // Blap: a tap on a hidden spoiler reveals it; on a revealed one it hides it again,
+        // unless the tap lands on a link inside it.
+        val spoiler = layout.spoilerAt(down.position, text)
+        val link = layout.urlAt(down.position, text)
+        if (spoiler != null && (spoiler !in revealedSpoilers.value || link == null)) {
+            down.consume()
+            val up = waitForUpOrCancellation()
+            if (up != null) {
+                up.consume()
+                revealedSpoilers.value = if (spoiler in revealedSpoilers.value) {
+                    revealedSpoilers.value - spoiler
+                } else {
+                    revealedSpoilers.value + spoiler
+                }
+            }
+            return@awaitEachGesture
+        }
+        val (url, urlText) = link ?: return@awaitEachGesture
         down.consume()
 
         // Returns a non-null change if the long press timeout elapsed, or null if the gesture was canceled by movement beyond touch slop or by an up event.
@@ -617,6 +670,11 @@ private fun Modifier.linkTapHandler(
             }
         }
     }
+}
+
+private fun TextLayoutResult.spoilerAt(offset: Offset, text: AnnotatedString): String? {
+    val position = getOffsetForPosition(offset)
+    return text.getStringAnnotations(SPOILER_ANNOTATION_TAG, position, position).firstOrNull()?.item
 }
 
 private fun TextLayoutResult.urlAt(offset: Offset, text: AnnotatedString): Pair<String, String>? {

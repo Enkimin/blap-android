@@ -1316,7 +1316,11 @@ class TimelineItemContentMessageFactoryTest : RobolectricTest() {
         htmlConverterTransform: (String) -> CharSequence = { it },
         domConverterTransform: (Document) -> CharSequence = { it.body().html() },
         permalinkParser: FakePermalinkParser = FakePermalinkParser(),
-        featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
+        // Blap turns the new renderer on by default; these tests cover the legacy output unless
+        // they opt in explicitly.
+        featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(
+            initialState = mapOf(FeatureFlags.NewTimelineEventRenderer.key to false)
+        ),
     ) = TimelineItemContentMessageFactory(
         fileSizeFormatter = FakeFileSizeFormatter(),
         fileExtensionExtractor = FileExtensionExtractorWithoutValidation(),

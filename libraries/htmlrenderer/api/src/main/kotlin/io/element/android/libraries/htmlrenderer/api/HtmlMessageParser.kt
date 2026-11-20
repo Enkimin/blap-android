@@ -37,5 +37,18 @@ interface HtmlMessageParser {
          * nested inside a `<pre>` is part of the [CodeBlockNode] and is never annotated this way.
          */
         const val INLINE_CODE_ANNOTATION_TAG = "inline_code"
+
+        /**
+         * Blap: tag used for the string annotation attached to MSC2010 spoiler text ranges in a
+         * [ParagraphNode.text]. The annotation value identifies the spoiler within its block, so
+         * the renderer can track which ones the user revealed.
+         */
+        const val SPOILER_ANNOTATION_TAG = "blap_spoiler"
+
+        /**
+         * Blap: the timeline item factory rewrites `span[data-mx-spoiler]` into links with this
+         * scheme for the legacy renderer; the parser recognises both forms.
+         */
+        const val SPOILER_URL_PREFIX = "blapspoiler://"
     }
 }

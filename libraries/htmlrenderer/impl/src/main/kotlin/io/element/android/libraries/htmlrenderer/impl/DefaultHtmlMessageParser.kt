@@ -22,6 +22,8 @@ import io.element.android.libraries.htmlrenderer.api.HeaderNode
 import io.element.android.libraries.htmlrenderer.api.HtmlMessageParser
 import io.element.android.libraries.htmlrenderer.api.HtmlMessageParser.Companion.INLINE_CODE_ANNOTATION_TAG
 import io.element.android.libraries.htmlrenderer.api.HtmlMessageParser.Companion.LINK_ANNOTATION_TAG
+import io.element.android.libraries.htmlrenderer.api.HtmlMessageParser.Companion.SPOILER_ANNOTATION_TAG
+import io.element.android.libraries.htmlrenderer.api.HtmlMessageParser.Companion.SPOILER_URL_PREFIX
 import io.element.android.libraries.htmlrenderer.api.ListItemNode
 import io.element.android.libraries.htmlrenderer.api.ListNode
 import io.element.android.libraries.htmlrenderer.api.MentionNodeContent
@@ -130,6 +132,7 @@ class DefaultHtmlMessageParser(
         private val builder = AnnotatedString.Builder()
         private val mentions = mutableMapOf<String, MentionNodeContent>()
         private var mentionCount = 0
+        private var spoilerCount = 0
 
         fun append(node: Node) {
             when (node) {
@@ -148,6 +151,7 @@ class DefaultHtmlMessageParser(
                 TAG_DEL, TAG_STRIKE_SHORT, TAG_STRIKE -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough), element)
                 TAG_CODE -> appendInlineCode(element)
                 TAG_A -> appendLink(element)
+                TAG_SPAN if element.hasAttr(ATTR_SPOILER) -> appendSpoiler(element)
                 TAG_MX_REPLY -> Unit
                 // Unknown inline wrapper: keep its text so nothing is dropped.
                 else -> appendChildren(element)
@@ -178,8 +182,21 @@ class DefaultHtmlMessageParser(
             }
         }
 
+        /** Blap: annotates an MSC2010 spoiler range; the renderer obscures it until tapped. */
+        private fun appendSpoiler(element: Element) {
+            val start = builder.length
+            appendChildren(element)
+            if (builder.length > start) {
+                builder.addStringAnnotation(SPOILER_ANNOTATION_TAG, "spoiler_${spoilerCount++}", start, builder.length)
+            }
+        }
+
         private fun appendLink(element: Element) {
             val href = element.attr("href")
+            if (href.startsWith(SPOILER_URL_PREFIX)) {
+                appendSpoiler(element)
+                return
+            }
             val mention = href.takeIf { it.isNotEmpty() }?.let { resolveMention(element, it) }
             if (mention != null) {
                 val id = "$MENTION_ID_PREFIX${mentionCount++}"
@@ -259,6 +276,8 @@ private const val TAG_STRIKE_SHORT = "s"
 private const val TAG_STRIKE = "strike"
 private const val TAG_CODE = "code"
 private const val TAG_A = "a"
+private const val TAG_SPAN = "span"
+private const val ATTR_SPOILER = "data-mx-spoiler"
 private const val TAG_MX_REPLY = "mx-reply"
 
 private const val MENTION_ID_PREFIX = "mention_"
