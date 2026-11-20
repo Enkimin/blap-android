@@ -6,6 +6,7 @@
     <string name="blap_section_dm">Direct messages</string>
     <string name="blap_dm_starred_toggle">Show starred conversations only</string>
     <string name="blap_section_menu">Section options</string>
+    <string name="blap_mark_section_as_read">Mark all as read</string>
     <string name="blap_move_section_up">Move section up</string>
     <string name="blap_move_section_down">Move section down</string>
     <string name="blap_new_group">New group</string>

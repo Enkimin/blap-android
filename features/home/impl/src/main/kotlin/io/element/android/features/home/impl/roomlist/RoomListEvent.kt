@@ -28,6 +28,9 @@ sealed interface RoomListEvent {
     // Blap: collapse/expand a room list section (built-in key or user group id)
     data class BlapToggleSection(val key: String) : RoomListEvent
 
+    // Blap: mark every listed room of a section as read (section header menu)
+    data class BlapMarkRoomsAsRead(val roomIds: List<RoomId>) : RoomListEvent
+
     // Blap: move a section up (-1) or down (+1) in the per-space section order
     data class BlapMoveSection(val key: String, val delta: Int) : RoomListEvent
 

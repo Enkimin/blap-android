@@ -389,6 +389,9 @@ class RoomListPresenter(
                 }
                 is RoomListEvent.ShowDeclineInviteMenu -> declineInviteMenu.value = RoomListState.DeclineInviteMenu.Shown(event.roomSummary)
                 RoomListEvent.HideDeclineInviteMenu -> declineInviteMenu.value = RoomListState.DeclineInviteMenu.Hidden
+                is RoomListEvent.BlapMarkRoomsAsRead -> coroutineScope.launch {
+                    event.roomIds.forEach { markRoomAsRead(it) }
+                }
                 is RoomListEvent.BlapMoveSection -> {
                     val order = blapSectionOrder(blapSectionOrder, blapGroups).toMutableList()
                     val from = order.indexOf(event.key)

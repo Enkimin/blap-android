@@ -55,6 +55,8 @@ internal data class BlapSectionMenuActions(
     val canMoveDown: Boolean,
     val onMoveUp: () -> Unit,
     val onMoveDown: () -> Unit,
+    /** null when the section lists no rooms */
+    val onMarkAllAsRead: (() -> Unit)? = null,
     /** user groups only */
     val onRename: (() -> Unit)? = null,
     val onDelete: (() -> Unit)? = null,
@@ -119,6 +121,16 @@ internal fun BlapSectionHeader(
                         .padding(8.dp),
                 )
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    if (menuActions.onMarkAllAsRead != null) {
+                        DropdownMenuItem(
+                            text = { Text(text = stringResource(CommonStrings.blap_mark_section_as_read)) },
+                            onClick = {
+                                menuOpen = false
+                                menuActions.onMarkAllAsRead.invoke()
+                            },
+                            leadingIcon = { Icon(imageVector = CompoundIcons.MarkAsRead(), contentDescription = null) },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(text = stringResource(CommonStrings.blap_move_section_up)) },
                         enabled = menuActions.canMoveUp,

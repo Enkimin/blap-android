@@ -52,7 +52,11 @@ class MarkRoomAsReadTest {
         clearMessagesForRoomLambda.assertions().isCalledOnce()
             .with(value(A_SESSION_ID), value(A_ROOM_ID))
         assertThat(room.setUnreadFlagCalls).isEqualTo(listOf(false))
-        markAsReadResult.assertions().isCalledOnce().with(value(ReceiptType.READ))
+        // Blap: the fully-read marker is moved too
+        markAsReadResult.assertions().isCalledExactly(2).withSequence(
+            listOf(value(ReceiptType.READ)),
+            listOf(value(ReceiptType.FULLY_READ)),
+        )
     }
 
     @Test
@@ -74,6 +78,10 @@ class MarkRoomAsReadTest {
         runCurrent()
 
         assertThat(result.isSuccess).isTrue()
-        markAsReadResult.assertions().isCalledOnce().with(value(ReceiptType.READ_PRIVATE))
+        // Blap: the fully-read marker is moved too
+        markAsReadResult.assertions().isCalledExactly(2).withSequence(
+            listOf(value(ReceiptType.READ_PRIVATE)),
+            listOf(value(ReceiptType.FULLY_READ)),
+        )
     }
 }

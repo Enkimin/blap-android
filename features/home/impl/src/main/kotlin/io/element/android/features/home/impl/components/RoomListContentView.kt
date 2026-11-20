@@ -453,6 +453,11 @@ private fun RoomsViewList(
                         canMoveDown = sectionIndex < blapSections.lastIndex,
                         onMoveUp = { eventSink(RoomListEvent.BlapMoveSection(entry.key, -1)) },
                         onMoveDown = { eventSink(RoomListEvent.BlapMoveSection(entry.key, +1)) },
+                        onMarkAllAsRead = entry.rooms
+                            .filter { it.displayType == RoomSummaryDisplayType.ROOM }
+                            .map { it.roomId }
+                            .takeIf { it.isNotEmpty() }
+                            ?.let { roomIds -> { eventSink(RoomListEvent.BlapMarkRoomsAsRead(roomIds)) } },
                         onRename = if (entry.isCustom) {
                             { blapRenameGroup = BlapGroup(entry.key, entry.title.orEmpty()) }
                         } else {

@@ -123,20 +123,21 @@ private fun RoomListModalBottomSheetContent(
                 )
             }
         )
-        if (contextMenu.hasNewContent) {
-            ListItem(
-                content = {
-                    Text(
-                        text = stringResource(id = CommonStrings.action_mark_as_read),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                },
-                onClick = onRoomMarkReadClick,
-                leadingContent = ListItemContent.Icon(
-                    iconSource = IconSource.Vector(CompoundIcons.MarkAsRead())
-                ),
-            )
-        } else {
+        // Blap: "Mark as read" is always offered — the unread state shown in the list can
+        // disagree with hasNewContent, which used to hide the action exactly when needed.
+        ListItem(
+            content = {
+                Text(
+                    text = stringResource(id = CommonStrings.action_mark_as_read),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            },
+            onClick = onRoomMarkReadClick,
+            leadingContent = ListItemContent.Icon(
+                iconSource = IconSource.Vector(CompoundIcons.MarkAsRead())
+            ),
+        )
+        if (!contextMenu.hasNewContent) {
             ListItem(
                 content = {
                     Text(

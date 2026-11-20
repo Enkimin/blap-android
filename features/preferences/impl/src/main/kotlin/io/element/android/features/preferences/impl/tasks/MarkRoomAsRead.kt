@@ -39,7 +39,12 @@ class DefaultMarkRoomAsRead(
             } else {
                 ReceiptType.READ_PRIVATE
             }
-            it.markAsRead(receiptType)
+            // The read receipt is unthreaded, so it also covers the room's threads.
+            it.markAsRead(receiptType).also { result ->
+                // Blap: also move the fully-read marker to the latest event, so a room whose
+                // marker fell behind stops coming back as unread. Best effort.
+                if (result.isSuccess) it.markAsRead(ReceiptType.FULLY_READ)
+            }
         }
     }
 }
