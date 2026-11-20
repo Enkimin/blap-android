@@ -25,6 +25,7 @@ import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.designsystem.utils.CommonDrawables
 import io.element.android.libraries.di.annotations.ApplicationContext
 import io.element.android.libraries.matrix.api.core.BlapBridgeNetwork
+import io.element.android.libraries.matrix.api.core.MatrixPatterns
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.timeline.item.event.EventType
@@ -103,11 +104,25 @@ interface NotificationCreator {
         /**
          * Creates a tag for a message notification given its [roomId] and optional [threadId].
          */
-        fun messageTag(roomId: RoomId, threadId: ThreadId?): String = if (threadId != null) {
-            "$roomId|$threadId"
-        } else {
-            roomId.value
+        fun messageTag(roomId: RoomId, threadId: ThreadId?): String = buildString {
+            append(roomId)
+            threadId?.let {
+                append(SEPARATOR)
+                append(it)
+            }
         }
+
+        /**
+         * Extracts the [RoomId] from a message notification [tag] created by [messageTag].
+         * Returns null if the tag does not start with a valid room id.
+         */
+        fun getMessageNotificationRoomId(tag: String): RoomId? {
+            return tag.substringBefore(SEPARATOR)
+                .takeIf(MatrixPatterns::isRoomId)
+                ?.let(::RoomId)
+        }
+
+        private const val SEPARATOR = "|"
     }
 }
 
@@ -173,15 +188,6 @@ class DefaultNotificationCreator(
                 .clearActions()
         } else {
             NotificationCompat.Builder(context, channelId)
-                // ID of the corresponding shortcut, for conversation features under API 30+
-                // Must match those created in the ShortcutInfoCompat.Builder()
-                // for the notification to appear as a "Conversation":
-                // https://developer.android.com/develop/ui/views/notifications/conversations
-                .apply {
-                    if (threadId == null) {
-                        setShortcutId(createShortcutId(roomInfo.sessionId, roomInfo.roomId))
-                    }
-                }
                 .setGroupSummary(false)
                 // In order to avoid notification making sound twice (due to the summary notification)
                 .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
@@ -193,17 +199,15 @@ class DefaultNotificationCreator(
         } ?: createMessagingStyleFromCurrentUser(
             user = notificationAccountParams.user,
             imageLoader = imageLoader,
-            roomName = roomInfo.roomDisplayName,
             isThread = threadId != null,
             roomIsGroup = !roomInfo.isDm,
         )
         // Blap: label bridged-room notifications with their network — bridge ghosts are
         // detectable from the sender mxid, same rule as the room-list avatar badges.
         val blapBridgeNetwork = events.firstNotNullOfOrNull { BlapBridgeNetwork.fromUserId(it.senderId.value) }
-        // A redelivered push must not re-append (and re-alert) a message the restored style
-        // already displays; message extras round-trip through extractMessagingStyleFromNotification.
-        val displayedEventIds = messagingStyle.messages.mapNotNull { it.extras.getString(MESSAGE_EVENT_ID) }.toSet()
-        val newEvents = events.filter { it.eventId.value !in displayedEventIds }
+        // Always set it, since the style may have been extracted from an existing notification
+        messagingStyle.conversationTitle = createConversationTitle(roomInfo, threadId)
+        val newEvents = messagingStyle.filterOutAlreadyDisplayedEvents(events)
         messagingStyle.addMessagesFromEvents(newEvents, imageLoader)
         return builder
             .setCategory(category)
@@ -213,6 +217,22 @@ class DefaultNotificationCreator(
             // MESSAGING_STYLE sets title and content for API 16 and above devices.
             .setStyle(messagingStyle)
             .configureWith(notificationAccountParams)
+            // Only display the account information if the room is also joined by another account.
+            // Always set it, since the builder may have been created from an existing notification.
+            .setSubText(roomInfo.sessionId.value.takeIf { roomInfo.showSessionId })
+            // ID of the corresponding shortcut, for conversation features under API 30+
+            // Must match those created in the ShortcutInfoCompat.Builder()
+            // for the notification to appear as a "Conversation":
+            // https://developer.android.com/develop/ui/views/notifications/conversations
+            // The system does not render the subText of conversation notifications, so when the account
+            // information has to be displayed, the notification is not rendered as a conversation.
+            .setShortcutId(
+                if (threadId == null && !roomInfo.showSessionId) {
+                    createShortcutId(roomInfo.sessionId, roomInfo.roomId)
+                } else {
+                    null
+                }
+            )
             // Mark room/thread as read
             .addAction(markAsReadActionFactory.create(roomInfo, threadId))
             .setContentIntent(openIntent)
@@ -238,7 +258,7 @@ class DefaultNotificationCreator(
                 // takes precedence when several sessions are signed in.
                 if (blapBridgeNetwork != null) {
                     setColor(blapBridgeNetwork.colorArgb.toInt())
-                    if (!notificationAccountParams.showSessionId) {
+                    if (!roomInfo.showSessionId) {
                         setSubText(blapBridgeNetwork.displayName)
                     }
                 }
@@ -333,7 +353,7 @@ class DefaultNotificationCreator(
         val fallbackNotifiableEvent = fallbackNotifiableEvents.first()
         val channelId = notificationChannels.getChannelIdForMessage(
             sessionId = fallbackNotifiableEvent.sessionId,
-            noisy = false,
+            noisy = fallbackNotifiableEvents.any { it.noisy },
         )
         val existingCounter = existingNotification
             ?.extras
@@ -433,6 +453,15 @@ class DefaultNotificationCreator(
             .build()
     }
 
+    private fun MessagingStyle.filterOutAlreadyDisplayedEvents(
+        events: List<NotifiableMessageEvent>,
+    ): List<NotifiableMessageEvent> {
+        val displayedEventIds = messages.mapNotNullTo(mutableSetOf()) { it.extras.getString(MESSAGE_EVENT_ID) }
+        return events.filter { event ->
+            event.isSmartReplyError() || displayedEventIds.add(event.eventId.value)
+        }
+    }
+
     private suspend fun MessagingStyle.addMessagesFromEvents(
         events: List<NotifiableMessageEvent>,
         imageLoader: ImageLoader,
@@ -516,7 +545,6 @@ class DefaultNotificationCreator(
     private suspend fun createMessagingStyleFromCurrentUser(
         user: MatrixUser,
         imageLoader: ImageLoader,
-        roomName: String,
         isThread: Boolean,
         roomIsGroup: Boolean
     ): MessagingStyle {
@@ -533,13 +561,23 @@ class DefaultNotificationCreator(
                 .setKey(user.userId.value)
                 .build()
         ).also {
-            it.conversationTitle = if (isThread) {
-                stringProvider.getString(R.string.notification_thread_in_room, roomName)
-            } else {
-                roomName
-            }
             // So the avatar is displayed even if they're part of a conversation
             it.isGroupConversation = roomIsGroup || isThread
+        }
+    }
+
+    private fun createConversationTitle(roomInfo: RoomEventGroupInfo, threadId: ThreadId?): String {
+        val title = if (threadId != null) {
+            stringProvider.getString(R.string.notification_thread_in_room, roomInfo.roomDisplayName)
+        } else {
+            roomInfo.roomDisplayName
+        }
+        // The system displays the conversation title instead of the subText in the header of the notification,
+        // so add the account information to the conversation title when it has to be displayed.
+        return if (roomInfo.showSessionId) {
+            "${roomInfo.sessionId.value} · $title"
+        } else {
+            title
         }
     }
 

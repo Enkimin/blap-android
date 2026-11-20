@@ -14,12 +14,12 @@ import com.bumble.appyx.core.modality.BuildContext
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.contentscanner.api.ContentScannerService
 import io.element.android.features.enterprise.test.FakeEnterpriseService
+import io.element.android.libraries.audio.test.FakeAudioFocus
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.media.FakeMatrixMediaLoader
 import io.element.android.libraries.matrix.ui.media.contentvalidation.NoopEventContentValidationCache
-import io.element.android.libraries.mediaplayer.test.FakeAudioFocus
 import io.element.android.libraries.mediaviewer.api.AvatarInfo
 import io.element.android.libraries.mediaviewer.api.MediaViewerEntryPoint
 import io.element.android.libraries.mediaviewer.impl.datasource.createTimelineMediaGalleryDataSource
@@ -74,13 +74,13 @@ class DefaultMediaViewerEntryPointTest {
                 sessionId = A_SESSION_ID,
                 enterpriseService = FakeEnterpriseService(),
                 contentValidationCache = NoopEventContentValidationCache(),
-                contentScannerService = ContentScannerService { _, _, _ -> },
+                contentScannerService = ContentScannerService { _, _ -> },
             )
         }
         val callback = object : MediaViewerEntryPoint.Callback {
             override fun onDone() = lambdaError()
             override fun viewInTimeline(eventId: EventId) = lambdaError()
-            override fun forwardEvent(eventId: EventId, fromPinnedEvents: Boolean) = lambdaError()
+            override fun forwardEvent(eventId: EventId) = lambdaError()
         }
         val params = createMediaViewerEntryPointParams()
         val result = entryPoint.createNode(
@@ -123,13 +123,13 @@ class DefaultMediaViewerEntryPointTest {
                 sessionId = A_SESSION_ID,
                 enterpriseService = FakeEnterpriseService(),
                 contentValidationCache = NoopEventContentValidationCache(),
-                contentScannerService = ContentScannerService { _, _, _ -> },
+                contentScannerService = ContentScannerService { _, _ -> },
             )
         }
         val callback = object : MediaViewerEntryPoint.Callback {
             override fun onDone() = lambdaError()
             override fun viewInTimeline(eventId: EventId) = lambdaError()
-            override fun forwardEvent(eventId: EventId, fromPinnedEvents: Boolean) = lambdaError()
+            override fun forwardEvent(eventId: EventId) = lambdaError()
         }
         val params = entryPoint.createParamsForAvatar(
             filename = "avatar.png",

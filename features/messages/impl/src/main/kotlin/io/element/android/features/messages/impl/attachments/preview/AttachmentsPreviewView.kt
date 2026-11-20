@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -93,7 +92,6 @@ import kotlin.time.Duration.Companion.milliseconds
 /**
  * Ref: https://www.figma.com/design/zftpgS6LjiczobJZ1GUNpt/Updates-to-Media---File-Upload?node-id=51-3514
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AttachmentsPreviewView(
     state: AttachmentsPreviewState,
@@ -274,7 +272,7 @@ private fun AttachmentSendStateView(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AttachmentPreviewContent(
     state: AttachmentsPreviewState,
@@ -368,9 +366,9 @@ private fun AttachmentPreviewContent(
         if (state.displayFileTooLargeError) {
             val maxFileUploadSize = state.mediaOptimizationSelectorState.maxUploadSize.dataOrNull()
             if (maxFileUploadSize != null) {
-                val content = stringResource(CommonStrings.dialog_file_too_large_to_upload_subtitle, sizeFormatter.format(maxFileUploadSize, true))
+                val content = stringResource(R.string.dialog_file_too_large_to_upload_subtitle, sizeFormatter.format(maxFileUploadSize, true))
                 AlertDialog(
-                    title = stringResource(CommonStrings.dialog_file_too_large_to_upload_title),
+                    title = stringResource(R.string.dialog_file_too_large_to_upload_title),
                     content = content,
                     onDismiss = { state.eventSink(AttachmentsPreviewEvent.CancelAndDismiss) },
                 )
@@ -478,8 +476,8 @@ private fun VideoQualitySelectorDialog(
     val sizeFormatter = rememberFileSizeFormatter()
 
     var localSelectedPreset by remember(selectedPreset) { mutableStateOf(selectedPreset) }
-    val subtitlePartNoFileSize = stringResource(CommonStrings.dialog_video_quality_selector_subtitle_no_file_size)
-    val subtitlePartWithFileSize = stringResource(CommonStrings.dialog_video_quality_selector_subtitle_file_size)
+    val subtitlePartNoFileSize = stringResource(R.string.dialog_video_quality_selector_subtitle_no_file_size)
+    val subtitlePartWithFileSize = stringResource(R.string.dialog_video_quality_selector_subtitle_file_size)
     val subtitle = remember(maxFileUploadSize) {
         buildString {
             append(subtitlePartNoFileSize)
@@ -505,7 +503,7 @@ private fun VideoQualitySelectorDialog(
                 val estimationMb = sizeFormatter.format(videoEstimation.sizeInBytes, true)
                 val title = "${preset.title()} ($estimationMb)"
                 ListItem(
-                    headlineContent = {
+                    content = {
                         Text(
                             text = title,
                             style = ElementTheme.typography.fontBodyLgMedium,
@@ -564,7 +562,7 @@ private fun AttachmentsPreviewBottomActions(
 // Only preview in dark, dark theme is forced on the Node.
 @Preview
 @Composable
-internal fun AttachmentsPreviewViewPreview(@PreviewParameter(AttachmentsPreviewStateProvider::class) state: AttachmentsPreviewState) = ElementPreviewDark {
+internal fun AttachmentsPreviewViewPreview(@PreviewParameter(AttachmentsPreviewStatePreviewParam::class) state: AttachmentsPreviewState) = ElementPreviewDark {
     AttachmentsPreviewView(
         state = state,
         localMediaRenderer = SampleMediaRenderer(),

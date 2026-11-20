@@ -25,6 +25,7 @@ import io.element.android.libraries.dateformatter.api.DateFormatter
 import io.element.android.libraries.dateformatter.api.DateFormatterMode
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.search.MessageSearchPaginationState
 import io.element.android.libraries.matrix.api.search.MessageSearchResult
 import io.element.android.libraries.matrix.api.timeline.item.event.blapPlainBody
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisambiguatedDisplayName
@@ -53,12 +54,21 @@ class RoomListSearchPresenter(
         val coroutineScope = rememberCoroutineScope()
         val dataSource = remember { dataSourceFactory.create(coroutineScope) }
 
+        // Blap: one search cursor for this screen, on upstream's message search service.
+        val messageSearch = remember {
+            if (matrixClient.isMessageSearchAvailable) {
+                matrixClient.messageSearchService.createMessageSearch(scope = coroutineScope)
+            } else {
+                null
+            }
+        }
+
         LaunchedEffect(searchQuery.text) {
-            dataSource.setSearchQuery(searchQuery.text.toString())
+            dataSource.setSearchQuery(searchQuery = searchQuery.text.toString(), additionalFilters = null)
             // Blap: feed the local message-search index too. The effect restarts on every
             // keystroke, so the delay acts as a debounce for the (heavier) index query.
             delay(250)
-            matrixClient.messageSearchService.setQuery(searchQuery.text.toString().trim())
+            messageSearch?.setQuery(searchQuery.text.toString().trim())
         }
 
         // Blap: message results from the local full-text index, mapped for display.
@@ -66,12 +76,13 @@ class RoomListSearchPresenter(
         var messageResults by remember {
             mutableStateOf<ImmutableList<MessageSearchResultItem>>(persistentListOf())
         }
-        LaunchedEffect(Unit) {
-            matrixClient.messageSearchService.results.collect { results ->
+        LaunchedEffect(messageSearch) {
+            messageSearch?.results?.collect { results ->
                 messageResults = results.mapNotNull { it.toItem(blapRoomNames) }.toImmutableList()
             }
         }
-        val canPaginateMessages by matrixClient.messageSearchService.canPaginate.collectAsState(initial = false)
+        val messagePaginationState = messageSearch?.paginationState?.collectAsState()?.value
+        val canPaginateMessages = messagePaginationState is MessageSearchPaginationState.Idle && !messagePaginationState.endReached
 
         fun handleEvent(event: RoomListSearchEvent) {
             when (event) {
@@ -86,7 +97,7 @@ class RoomListSearchPresenter(
                     dataSource.updateVisibleRange(visibleRange = event.range)
                 }
                 RoomListSearchEvent.PaginateMessages -> coroutineScope.launch {
-                    matrixClient.messageSearchService.paginate()
+                    messageSearch?.paginate()
                 }
             }
         }

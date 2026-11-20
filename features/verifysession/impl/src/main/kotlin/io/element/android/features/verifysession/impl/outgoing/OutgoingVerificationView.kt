@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBarDefaults.topAppBarColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,7 +53,6 @@ import io.element.android.libraries.matrix.api.verification.SessionVerificationD
 import io.element.android.libraries.matrix.api.verification.VerificationRequest
 import io.element.android.libraries.ui.strings.CommonStrings
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OutgoingVerificationView(
     state: OutgoingVerificationState,
@@ -72,10 +70,10 @@ fun OutgoingVerificationView(
             is Step.Canceled -> onBack()
             Step.Initial -> onBack()
             Step.Completed -> onFinish()
-            Step.Ready, is Step.AwaitingOtherDeviceResponse -> state.eventSink(OutgoingVerificationViewEvents.Cancel)
+            Step.Ready, is Step.AwaitingOtherDeviceResponse -> state.eventSink(OutgoingVerificationViewEvent.Cancel)
             is Step.Verifying -> {
                 if (!step.state.isLoading()) {
-                    state.eventSink(OutgoingVerificationViewEvents.DeclineVerification)
+                    state.eventSink(OutgoingVerificationViewEvent.DeclineVerification)
                 }
             }
             else -> Unit
@@ -272,7 +270,7 @@ private fun OutgoingVerificationBottomMenu(
                     text = stringResource(CommonStrings.action_start_verification),
                     enabled = !isWaiting,
                     showProgress = isWaiting,
-                    onClick = { eventSink(OutgoingVerificationViewEvents.RequestVerification) },
+                    onClick = { eventSink(OutgoingVerificationViewEvent.RequestVerification) },
                 )
                 if (isWaiting) {
                     // Blap: waiting for the other device has no protocol timeout, so without
@@ -280,7 +278,7 @@ private fun OutgoingVerificationBottomMenu(
                     TextButton(
                         modifier = Modifier.fillMaxWidth(),
                         text = stringResource(CommonStrings.action_cancel),
-                        onClick = { eventSink(OutgoingVerificationViewEvents.Cancel) },
+                        onClick = { eventSink(OutgoingVerificationViewEvent.Cancel) },
                     )
                 } else {
                     InvisibleButton()
@@ -292,7 +290,7 @@ private fun OutgoingVerificationBottomMenu(
                 Button(
                     modifier = Modifier.fillMaxWidth(),
                     text = stringResource(CommonStrings.action_retry),
-                    onClick = { eventSink(OutgoingVerificationViewEvents.Reset) },
+                    onClick = { eventSink(OutgoingVerificationViewEvent.Reset) },
                 )
                 TextButton(
                     modifier = Modifier.fillMaxWidth(),
@@ -306,7 +304,7 @@ private fun OutgoingVerificationBottomMenu(
                 Button(
                     modifier = Modifier.fillMaxWidth(),
                     text = stringResource(CommonStrings.action_start),
-                    onClick = { eventSink(OutgoingVerificationViewEvents.StartSasVerification) },
+                    onClick = { eventSink(OutgoingVerificationViewEvent.StartSasVerification) },
                 )
                 TextButton(
                     modifier = Modifier.fillMaxWidth(),
@@ -316,25 +314,34 @@ private fun OutgoingVerificationBottomMenu(
             }
         }
         is Step.Verifying -> {
-            val isVerifying = step.state.isLoading()
+            val isLoading = step.state.isLoading()
             VerificationBottomMenu {
                 Button(
                     modifier = Modifier.fillMaxWidth(),
-                    text = stringResource(R.string.screen_session_verification_they_match),
-                    enabled = !isVerifying,
-                    showProgress = isVerifying,
+                    text = stringResource(
+                        if (isLoading) {
+                            R.string.screen_session_verification_positive_button_verifying_ongoing
+                        } else {
+                            R.string.screen_session_verification_they_match
+                        }
+                    ),
+                    enabled = !isLoading,
+                    showProgress = isLoading,
                     onClick = {
-                        eventSink(OutgoingVerificationViewEvents.ConfirmVerification)
+                        eventSink(OutgoingVerificationViewEvent.ConfirmVerification)
                     },
                 )
-                TextButton(
-                    modifier = Modifier.fillMaxWidth(),
-                    text = stringResource(R.string.screen_session_verification_they_dont_match),
-                    enabled = !isVerifying,
-                    onClick = {
-                        eventSink(OutgoingVerificationViewEvents.DeclineVerification)
-                    },
-                )
+                if (isLoading) {
+                    InvisibleButton()
+                } else {
+                    TextButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        text = stringResource(R.string.screen_session_verification_they_dont_match),
+                        onClick = {
+                            eventSink(OutgoingVerificationViewEvent.DeclineVerification)
+                        },
+                    )
+                }
             }
         }
         is Step.Completed -> {
@@ -353,7 +360,9 @@ private fun OutgoingVerificationBottomMenu(
 
 @PreviewsDayNight
 @Composable
-internal fun OutgoingVerificationViewPreview(@PreviewParameter(OutgoingVerificationStateProvider::class) state: OutgoingVerificationState) = ElementPreview {
+internal fun OutgoingVerificationViewPreview(@PreviewParameter(
+    OutgoingVerificationStatePreviewParam::class
+) state: OutgoingVerificationState) = ElementPreview {
     OutgoingVerificationView(
         state = state,
         onLearnMoreClick = {},

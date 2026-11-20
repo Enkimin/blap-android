@@ -35,7 +35,6 @@ import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessa
 import io.element.android.libraries.matrix.api.timeline.item.event.NoticeMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.OtherMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.OtherState
-import io.element.android.libraries.matrix.api.timeline.item.event.RedactedContent
 import io.element.android.libraries.matrix.api.timeline.item.event.StateContent
 import io.element.android.libraries.matrix.api.timeline.item.event.StickerMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.TextMessageType
@@ -49,6 +48,7 @@ import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.timeline.aMessageContent
 import io.element.android.libraries.matrix.test.timeline.aPollContent
 import io.element.android.libraries.matrix.test.timeline.aProfileChangeMessageContent
+import io.element.android.libraries.matrix.test.timeline.aRedactedContent
 import io.element.android.libraries.matrix.test.timeline.aStickerContent
 import io.element.android.libraries.matrix.test.timeline.anEventTimelineItem
 import io.element.android.libraries.matrix.test.timeline.item.event.aRoomMembershipContent
@@ -62,19 +62,24 @@ import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 import kotlin.time.Duration.Companion.seconds
 
-@Suppress("LargeClass")
 class EventItemFactoryTest {
     @Test
     fun `create check all null cases`() {
         val factory = createEventItemFactory()
         val contents = listOf(
-            CallNotifyContent(callIntent = CallIntent.VIDEO, emptyList()),
+            CallNotifyContent(
+                callIntent = CallIntent.VIDEO,
+                declinedBy = emptyList(),
+                activeMembers = emptyList(),
+                isJoined = false,
+                callStartTsMillis = null,
+            ),
             FailedToParseMessageLikeContent("", ""),
             FailedToParseStateContent("", "", ""),
             LegacyCallInviteContent,
             aPollContent(),
             aProfileChangeMessageContent(),
-            RedactedContent,
+            aRedactedContent(),
             aRoomMembershipContent(
                 userId = A_USER_ID,
             ),
@@ -165,6 +170,7 @@ class EventItemFactoryTest {
                     filename = "filename.apk",
                     fileSize = 123L,
                     caption = "caption",
+                    htmlCaption = null,
                     formattedFileSize = "123 Bytes",
                     fileExtension = "apk",
                     senderId = A_USER_ID,
@@ -217,6 +223,7 @@ class EventItemFactoryTest {
                     filename = "filename.jpg",
                     fileSize = 123L,
                     caption = "caption",
+                    htmlCaption = null,
                     formattedFileSize = "123 Bytes",
                     fileExtension = "jpg",
                     senderId = A_USER_ID,
@@ -267,6 +274,7 @@ class EventItemFactoryTest {
                     filename = "filename.mp3",
                     fileSize = 123L,
                     caption = "caption",
+                    htmlCaption = null,
                     formattedFileSize = "123 Bytes",
                     fileExtension = "mp3",
                     senderId = A_USER_ID,
@@ -320,6 +328,7 @@ class EventItemFactoryTest {
                     filename = "filename.mp4",
                     fileSize = 123L,
                     caption = "caption",
+                    htmlCaption = null,
                     formattedFileSize = "123 Bytes",
                     fileExtension = "mp4",
                     senderId = A_USER_ID,
@@ -374,6 +383,7 @@ class EventItemFactoryTest {
                     filename = "filename.ogg",
                     fileSize = 123L,
                     caption = "caption",
+                    htmlCaption = null,
                     formattedFileSize = "123 Bytes",
                     fileExtension = "ogg",
                     senderId = A_USER_ID,
@@ -434,6 +444,7 @@ class EventItemFactoryTest {
                     filename = "image.jpg",
                     fileSize = 123L,
                     caption = "caption",
+                    htmlCaption = null,
                     formattedFileSize = "123 Bytes",
                     fileExtension = "jpg",
                     senderId = A_USER_ID,
@@ -497,6 +508,7 @@ class EventItemFactoryTest {
                     filename = "video.mp4",
                     fileSize = 123L,
                     caption = "caption",
+                    htmlCaption = null,
                     formattedFileSize = "123 Bytes",
                     fileExtension = "mp4",
                     senderId = A_USER_ID,
@@ -555,6 +567,7 @@ class EventItemFactoryTest {
                     filename = "audio.mp3",
                     fileSize = 123L,
                     caption = "caption",
+                    htmlCaption = null,
                     formattedFileSize = "123 Bytes",
                     fileExtension = "mp3",
                     senderId = A_USER_ID,
@@ -612,6 +625,7 @@ class EventItemFactoryTest {
                     filename = "document.pdf",
                     fileSize = 456L,
                     caption = "caption",
+                    htmlCaption = null,
                     formattedFileSize = "456 Bytes",
                     fileExtension = "pdf",
                     senderId = A_USER_ID,
@@ -747,6 +761,7 @@ class EventItemFactoryTest {
                     filename = "filename.gif",
                     fileSize = 123L,
                     caption = "caption",
+                    htmlCaption = null,
                     formattedFileSize = "123 Bytes",
                     fileExtension = "gif",
                     senderId = A_USER_ID,

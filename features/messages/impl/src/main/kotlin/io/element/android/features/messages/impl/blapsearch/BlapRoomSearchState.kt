@@ -9,7 +9,7 @@ package io.element.android.features.messages.impl.blapsearch
 
 import androidx.compose.foundation.text.input.TextFieldState
 import io.element.android.libraries.matrix.api.core.EventId
-import io.element.android.libraries.matrix.ui.media.MediaRequestData
+import io.element.android.libraries.matrixmedia.api.MediaRequestData
 import kotlinx.collections.immutable.ImmutableList
 
 /**

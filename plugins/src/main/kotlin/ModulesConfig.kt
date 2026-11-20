@@ -20,5 +20,6 @@ object ModulesConfig {
     // Posthog+Sentry ON (Element's endpoints compiled into the APK, opt-in prompt
     // at onboarding). Blap always builds the no-op analytics service instead —
     // the provider modules never enter the dependency graph.
-    val analyticsConfig: AnalyticsConfig = AnalyticsConfig.Disabled
+    @Suppress("UNUSED_PARAMETER")
+    fun analyticsConfig(isEnterpriseBuild: Boolean): AnalyticsConfig = AnalyticsConfig.Disabled
 }

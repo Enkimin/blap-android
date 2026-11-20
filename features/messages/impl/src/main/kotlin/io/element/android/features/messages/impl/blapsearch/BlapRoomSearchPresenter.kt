@@ -28,18 +28,19 @@ import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.CreateTimelineParams
 import io.element.android.libraries.matrix.api.room.JoinedRoom
+import io.element.android.libraries.matrix.api.search.MessageSearchPaginationState
 import io.element.android.libraries.matrix.api.search.MessageSearchResult
 import io.element.android.libraries.matrix.api.timeline.MatrixTimelineItem
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.api.timeline.item.event.EventContent
-import io.element.android.libraries.matrix.api.timeline.item.event.blapPlainBody
 import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
 import io.element.android.libraries.matrix.api.timeline.item.event.ProfileDetails
 import io.element.android.libraries.matrix.api.timeline.item.event.StickerContent
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.blapPlainBody
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisambiguatedDisplayName
-import io.element.android.libraries.matrix.ui.media.MediaRequestData
+import io.element.android.libraries.matrixmedia.api.MediaRequestData
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -54,9 +55,10 @@ import timber.log.Timber
  *   media gallery), and the Links tab browses by querying the index for link tokens
  *   ("http https www") and keeping only rows that really contain a URL.
  */
-// Explicit OR — the index query parser ANDs bare terms together.
-private const val BLAP_LINKS_BROWSE_QUERY = "http OR https OR www"
 private const val BLAP_THUMBNAIL_SIZE = 256L
+
+// Explicit OR, sent with setRawQuery — user-typed queries are escaped and AND-ed.
+private const val BLAP_LINKS_BROWSE_QUERY = "http OR https OR www"
 
 @Inject
 class BlapRoomSearchPresenter(
@@ -77,27 +79,41 @@ class BlapRoomSearchPresenter(
             if (isActive && selectedTab == BlapRoomSearchTab.Links) BLAP_LINKS_BROWSE_QUERY else ""
         }
 
+        // One room-scoped search cursor for this screen, on upstream's message search service
+        // (it filters to this room client-side; the index itself is global).
+        val messageSearch = remember {
+            if (matrixClient.isMessageSearchAvailable) {
+                matrixClient.messageSearchService.createMessageSearch(scope = coroutineScope, roomId = room.roomId)
+            } else {
+                null
+            }
+        }
+
         LaunchedEffect(query.text, selectedTab, isActive) {
             if (!isActive) return@LaunchedEffect
             // Restart-on-keystroke acts as a debounce for the index query.
             delay(250)
-            matrixClient.messageSearchService.setQuery(effectiveQuery)
+            if (userQuery.isEmpty() && effectiveQuery.isNotEmpty()) {
+                // App-built browse sentinel: needs the OR operators intact.
+                messageSearch?.setRawQuery(effectiveQuery)
+            } else {
+                messageSearch?.setQuery(effectiveQuery)
+            }
         }
 
         // Index-backed results.
         var results by remember {
             mutableStateOf<ImmutableList<BlapRoomSearchResultItem>>(persistentListOf())
         }
-        LaunchedEffect(Unit) {
-            matrixClient.messageSearchService.results.collect { all ->
-                // The index is global; scope to this room client-side.
+        LaunchedEffect(messageSearch) {
+            messageSearch?.results?.collect { all ->
                 results = all
-                    .filter { it.roomId == room.roomId }
                     .mapNotNull { it.toItem() }
                     .toImmutableList()
             }
         }
-        val canPaginateIndex by matrixClient.messageSearchService.canPaginate.collectAsState(initial = false)
+        val indexPaginationState = messageSearch?.paginationState?.collectAsState()?.value
+        val canPaginateIndex = indexPaginationState is MessageSearchPaginationState.Idle && !indexPaginationState.endReached
 
         // Media-timeline browse for the Images tab with no query (exact — every media event).
         val browseTimelineHolder = remember { arrayOfNulls<Timeline>(1) }
@@ -154,7 +170,7 @@ class BlapRoomSearchPresenter(
                     if (browseTimeline != null) {
                         browseTimeline.paginate(Timeline.PaginationDirection.BACKWARDS)
                     } else {
-                        matrixClient.messageSearchService.paginate()
+                        messageSearch?.paginate()
                     }
                 }
             }
