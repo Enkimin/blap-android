@@ -39,23 +39,22 @@ object BlapFonts {
     )
 
     /**
-     * A face of JetBrains Mono registered for [weight] but drawn at [drawnWeight].
-     * JetBrains Mono is very heavy at semibold and bold, so the monospace skins pull the
-     * weights down, the same way the desktop client does: whatever the interface asks to
-     * be semibold or bold is drawn Medium, and the rest Regular.
+     * A face of JetBrains Mono registered for [weight] but always drawn Regular.
+     * JetBrains Mono is very heavy at semibold and bold, so the monospace skins have no
+     * bold at all, the same as the desktop client. Emphasis comes from colour and size.
      */
-    private fun monoFont(weight: FontWeight, drawnWeight: Int) = Font(
+    private fun monoFont(weight: FontWeight) = Font(
         resId = R.font.jetbrains_mono,
         weight = weight,
-        variationSettings = FontVariation.Settings(FontVariation.weight(drawnWeight)),
+        variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.W400.weight)),
     )
 
     /** JetBrains Mono, the typeface the desktop client uses for its monospace skins. Italics are synthesised. */
     private val jetBrainsMono: FontFamily = FontFamily(
-        monoFont(FontWeight.W400, drawnWeight = 400),
-        monoFont(FontWeight.W500, drawnWeight = 400),
-        monoFont(FontWeight.W600, drawnWeight = 500),
-        monoFont(FontWeight.W700, drawnWeight = 500),
+        monoFont(FontWeight.W400),
+        monoFont(FontWeight.W500),
+        monoFont(FontWeight.W600),
+        monoFont(FontWeight.W700),
     )
 
     /**
