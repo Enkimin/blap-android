@@ -24,14 +24,13 @@ fun gradientActionColors(): List<Color> = listOf(
 
 @Composable
 @ReadOnlyComposable
-fun gradientSubtleColors(): List<Color> = listOf(
-    ElementTheme.colors.gradientSubtleStop1,
-    ElementTheme.colors.gradientSubtleStop2,
-    ElementTheme.colors.gradientSubtleStop3,
-    ElementTheme.colors.gradientSubtleStop4,
-    ElementTheme.colors.gradientSubtleStop5,
-    ElementTheme.colors.gradientSubtleStop6,
-)
+fun gradientSubtleColors(): List<Color> {
+    // Blap: a tint of the current skin's accent, fading out. Compound's own stops are a
+    // translucent green ramp that no skin sets, so the top of the home screen stayed
+    // Element-green on every theme.
+    val accent = ElementTheme.colors.bgAccentRest
+    return listOf(0.16f, 0.12f, 0.08f, 0.04f, 0.015f, 0f).map { accent.copy(alpha = it) }
+}
 
 @Composable
 @ReadOnlyComposable
