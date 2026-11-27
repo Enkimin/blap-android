@@ -44,8 +44,15 @@ class BlapSkinTest {
     }
 
     @Test
-    fun `the light skins are the two named Light`() {
-        assertThat(BlapSkin.entries.filter { it.light }).containsExactly(BlapSkin.BlapLight, BlapSkin.SolarizedLight)
+    fun `the light skins are the six listed under Light`() {
+        assertThat(BlapSkin.entries.filter { it.light }).containsExactly(
+            BlapSkin.BlapLight,
+            BlapSkin.SolarizedLight,
+            BlapSkin.GraphiteLight,
+            BlapSkin.Rose,
+            BlapSkin.Lavender,
+            BlapSkin.Sky,
+        )
     }
 
     @Test
