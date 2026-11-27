@@ -9,12 +9,13 @@
 package io.element.android.compound.theme
 
 import android.content.res.Configuration
+import io.element.android.compound.tokens.BlapSkins
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 
 enum class Theme {
     System,
@@ -52,11 +53,13 @@ private fun isSystemThemeDark(): Boolean {
     }
 }
 
-fun Flow<String?>.mapToTheme(allowBlackTheme: Boolean): Flow<Theme> = map {
-    // Blap ships dark-only until its light themes are done: whatever was stored (System or
-    // Light from an older build, or nothing) is drawn dark. Black stays available where allowed.
-    when (it) {
-        Theme.Black.name -> Theme.Black
+fun Flow<String?>.mapToTheme(allowBlackTheme: Boolean): Flow<Theme> = combine(BlapSkins.current) { stored, skin ->
+    // Blap: the chosen skin decides between light and dark. Upstream's stored choice (System or
+    // Light from an older build, or nothing) is not followed; Black still applies to dark skins
+    // where it is allowed.
+    when {
+        skin.light -> Theme.Light
+        stored == Theme.Black.name -> Theme.Black
         else -> Theme.Dark
     }.coerceBlackTheme(allowBlackTheme)
 }

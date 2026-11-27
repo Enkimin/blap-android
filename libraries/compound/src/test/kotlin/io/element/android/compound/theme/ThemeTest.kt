@@ -16,7 +16,10 @@ import app.cash.molecule.RecompositionMode
 import app.cash.molecule.moleculeFlow
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import io.element.android.compound.tokens.BlapSkin
+import io.element.android.compound.tokens.BlapSkins
 import io.element.android.tests.testutils.robolectric.RobolectricTest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -100,19 +103,16 @@ class ThemeTest : RobolectricTest() {
             .mapToTheme(allowBlackTheme = false)
             .test {
                 assertThat(awaitItem()).isEqualTo(Theme.Dark)
-                awaitComplete()
+                cancelAndIgnoreRemainingEvents()
             }
     }
 
     // Blap ships dark-only until its light themes are done.
     @Test
     fun `mapToTheme draws dark whatever was stored`() = runTest {
-        flowOf(null, Theme.System.name, Theme.Light.name, Theme.Dark.name)
-            .mapToTheme(allowBlackTheme = true)
-            .test {
-                repeat(4) { assertThat(awaitItem()).isEqualTo(Theme.Dark) }
-                awaitComplete()
-            }
+        listOf(null, Theme.System.name, Theme.Light.name, Theme.Dark.name).forEach { stored ->
+            assertThat(flowOf(stored).mapToTheme(allowBlackTheme = true).first()).isEqualTo(Theme.Dark)
+        }
     }
 
     @Test
@@ -121,7 +121,23 @@ class ThemeTest : RobolectricTest() {
             .mapToTheme(allowBlackTheme = true)
             .test {
                 assertThat(awaitItem()).isEqualTo(Theme.Black)
-                awaitComplete()
+                cancelAndIgnoreRemainingEvents()
             }
+    }
+
+    @Test
+    fun `mapToTheme draws light for a light skin, and dark again after`() = runTest {
+        val application = RuntimeEnvironment.getApplication()
+        try {
+            BlapSkins.select(application, BlapSkin.BlapLight)
+            flowOf(Theme.Dark.name).mapToTheme(allowBlackTheme = true).test {
+                assertThat(awaitItem()).isEqualTo(Theme.Light)
+                BlapSkins.select(application, BlapSkin.Vampire)
+                assertThat(awaitItem()).isEqualTo(Theme.Dark)
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            BlapSkins.select(application, BlapSkin.Blap)
+        }
     }
 }

@@ -72,16 +72,32 @@ fun BlapThemesView(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            BlapSkin.entries.forEach { skin ->
-                SkinCard(
-                    skin = skin,
-                    isSelected = skin == selected,
-                    onClick = { onSelect(skin) },
-                )
+            SectionHeading("Dark")
+            BlapSkin.entries.filterNot { it.light }.forEach { skin ->
+                SkinCard(skin = skin, isSelected = skin == selected, onClick = { onSelect(skin) })
+            }
+            Spacer(Modifier.height(4.dp))
+            SectionHeading("Light")
+            Text(
+                text = "For the insane only. Who really likes light themes anyway?",
+                style = ElementTheme.typography.fontBodySmRegular,
+                color = ElementTheme.colors.textSecondary,
+            )
+            BlapSkin.entries.filter { it.light }.forEach { skin ->
+                SkinCard(skin = skin, isSelected = skin == selected, onClick = { onSelect(skin) })
             }
         }
         Spacer(Modifier.height(16.dp))
     }
+}
+
+@Composable
+private fun SectionHeading(text: String) {
+    Text(
+        text = text.uppercase(),
+        style = ElementTheme.typography.fontBodySmMedium,
+        color = ElementTheme.colors.textSecondary,
+    )
 }
 
 @Composable

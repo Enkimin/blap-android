@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import io.element.android.compound.tokens.generated.SemanticColors
 import io.element.android.compound.tokens.generated.compoundColorsDark
+import io.element.android.compound.tokens.generated.compoundColorsLight
 
 /**
  * The handful of colours a Blap skin is made of. Same values as the desktop client's
@@ -56,13 +57,17 @@ private class BlapRamps(private val p: BlapPalette) {
         ?: lerp(p.textPrimary, p.accent, accentTowardsText.getValue(step))
 }
 
+/** The colour table for a skin's palette, built on Blap's dark table or on Compound's light one. */
+internal fun blapSkinColors(p: BlapPalette, light: Boolean): SemanticColors =
+    if (light) blapLightSkinColors(p) else blapDarkSkinColors(p)
+
 /**
  * Blap's dark colour table with every grey, accent and surface taken from [p].
  * The list of fields mirrors `SemanticColorsDark.kt`: each one that reads a grey,
  * alpha-grey, green (Blap's accent ramp) or theme-background token there is set here.
  * Reds, blues and the decorative colours are left as they are.
  */
-internal fun blapSkinColors(p: BlapPalette): SemanticColors {
+private fun blapDarkSkinColors(p: BlapPalette): SemanticColors {
     val r = BlapRamps(p)
     val colors = compoundColorsDark.copy(
         bgAccentHovered = r.accent(1000),
@@ -134,6 +139,98 @@ internal fun blapSkinColors(p: BlapPalette): SemanticColors {
         bgSubtlePrimary = r.gray(400),
         bgSubtleSecondary = if (p.roomList == p.main) r.gray(200) else p.roomList,
         bgSubtleSecondaryLevel0 = if (p.roomList == p.main) r.gray(200) else p.roomList,
+        textOnSolidPrimary = p.onAccent,
+        iconOnSolidPrimary = p.onAccent,
+    )
+    val danger = p.danger ?: return colors
+    return colors.copy(
+        textCriticalPrimary = danger,
+        iconCriticalPrimary = danger,
+        borderCriticalPrimary = danger,
+    )
+}
+
+/**
+ * Compound's light colour table with every grey, accent and surface taken from [p].
+ * The list of fields mirrors `SemanticColorsLight.kt`, the same way the dark one mirrors
+ * `SemanticColorsDark.kt`. Reds, blues and the decorative colours stay Compound's light ones.
+ */
+private fun blapLightSkinColors(p: BlapPalette): SemanticColors {
+    val r = BlapRamps(p)
+    val colors = compoundColorsLight.copy(
+        bgAccentHovered = r.accent(1000),
+        bgAccentPressed = r.accent(1100),
+        bgAccentRest = r.accent(900),
+        bgAccentSubtle = r.accent(200),
+        bgActionPrimaryDisabled = r.gray(700),
+        bgActionPrimaryHovered = r.gray(1200),
+        bgActionPrimaryPressed = r.gray(1100),
+        bgActionPrimaryRest = r.gray(1400),
+        bgActionSecondaryHovered = r.alphaGray(200),
+        bgActionSecondaryPressed = r.alphaGray(300),
+        bgActionSecondaryRest = p.main,
+        bgActionTertiaryHovered = r.gray(300),
+        bgActionTertiaryRest = p.main,
+        bgActionTertiarySelected = r.gray(400),
+        bgBadgeAccent = r.accent(400),
+        bgBadgeDefault = p.main,
+        bgBadgePrimary = r.gray(1400),
+        bgBadgeSecondary = r.gray(400),
+        bgCanvasDefault = p.main,
+        bgCanvasDefaultLevel1 = p.main,
+        bgCanvasDisabled = r.gray(200),
+        bgSubtlePrimary = r.gray(400),
+        bgSubtleSecondary = r.gray(300),
+        bgSubtleSecondaryLevel0 = r.gray(300),
+        bgSubtleTertiary = r.gray(100),
+        bgSuccessHovered = r.accent(1000),
+        bgSuccessPressed = r.accent(1100),
+        bgSuccessRest = r.accent(900),
+        bgSuccessSubtle = r.accent(200),
+        borderAccentPrimary = r.accent(900),
+        borderAccentSubtle = r.accent(700),
+        borderDisabled = r.gray(500),
+        borderInteractiveHovered = r.gray(1100),
+        borderInteractivePrimary = r.gray(800),
+        borderInteractiveSecondary = r.gray(600),
+        borderSuccessPrimary = r.accent(900),
+        borderSuccessSubtle = r.accent(500),
+        gradientActionStop1 = r.accent(500),
+        gradientActionStop2 = r.accent(700),
+        gradientActionStop3 = r.accent(900),
+        gradientActionStop4 = r.accent(1100),
+        gradientCriticalStop2 = p.main,
+        gradientInfoStop2 = p.main,
+        iconAccentPrimary = r.accent(900),
+        iconAccentTertiary = r.accent(800),
+        iconDisabled = r.gray(700),
+        iconOnSolidPrimary = p.main,
+        iconPrimary = r.gray(1400),
+        iconPrimaryAlpha = r.alphaGray(1400),
+        iconQuaternary = r.gray(700),
+        iconQuaternaryAlpha = r.alphaGray(700),
+        iconSecondary = r.gray(900),
+        iconSecondaryAlpha = r.alphaGray(900),
+        iconSuccessPrimary = r.accent(900),
+        iconTertiary = r.gray(800),
+        iconTertiaryAlpha = r.alphaGray(800),
+        separatorPrimary = r.gray(400),
+        separatorSecondary = r.gray(300),
+        textActionAccent = r.accent(900),
+        textActionPrimary = r.gray(1400),
+        textActionSuccess = r.accent(900),
+        textBadgeAccent = r.accent(1100),
+        textDisabled = r.gray(800),
+        textOnSolidPrimary = p.main,
+        textPrimary = r.gray(1400),
+        textSecondary = r.gray(900),
+        textSuccessPrimary = r.accent(900),
+    ).copy(
+        bgCanvasDefault = p.main,
+        bgCanvasDefaultLevel1 = p.composer,
+        bgCanvasDisabled = p.roomList,
+        bgSubtleSecondary = p.roomList,
+        bgSubtleSecondaryLevel0 = p.roomList,
         textOnSolidPrimary = p.onAccent,
         iconOnSolidPrimary = p.onAccent,
     )

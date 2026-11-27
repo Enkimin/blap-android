@@ -9,6 +9,7 @@ package io.element.android.compound.tokens
 
 import com.google.common.truth.Truth.assertThat
 import io.element.android.compound.tokens.generated.compoundColorsDark
+import io.element.android.compound.tokens.generated.compoundColorsLight
 import org.junit.Test
 
 class BlapSkinTest {
@@ -35,8 +36,16 @@ class BlapSkinTest {
             assertThat(colors.bgAccentRest).isEqualTo(palette.accent)
             assertThat(colors.textOnSolidPrimary).isEqualTo(palette.onAccent)
             // reds are Compound's own unless the skin names a danger colour
-            assertThat(colors.textCriticalPrimary).isEqualTo(palette.danger ?: compoundColorsDark.textCriticalPrimary)
+            val stock = if (skin.light) compoundColorsLight else compoundColorsDark
+            assertThat(colors.textCriticalPrimary).isEqualTo(palette.danger ?: stock.textCriticalPrimary)
+            // a light skin keeps Compound's light status colours, a dark one the dark ones
+            assertThat(colors.bgInfoSubtle).isEqualTo(stock.bgInfoSubtle)
         }
+    }
+
+    @Test
+    fun `the light skins are the two named Light`() {
+        assertThat(BlapSkin.entries.filter { it.light }).containsExactly(BlapSkin.BlapLight, BlapSkin.SolarizedLight)
     }
 
     @Test

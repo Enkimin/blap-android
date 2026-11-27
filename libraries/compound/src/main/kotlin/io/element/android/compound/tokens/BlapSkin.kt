@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
  *
  * @param id stored in preferences; matches the desktop client's `data-blap-skin` value.
  * @param monospace true when the skin sets the whole app in monospace type.
+ * @param light true for a light skin: it is drawn with the light theme, on Compound's light colour table.
  */
 enum class BlapSkin(
     val id: String,
@@ -28,6 +29,7 @@ enum class BlapSkin(
     val description: String,
     val monospace: Boolean,
     val palette: BlapPalette,
+    val light: Boolean = false,
 ) {
     Blap(
         id = "blap",
@@ -106,11 +108,45 @@ enum class BlapSkin(
             accent2 = Color(0xff00c2ff),
             danger = Color(0xffff4d7a),
         ),
+    ),
+    BlapLight(
+        id = "blap-light",
+        title = "Blap Light",
+        description = "The Blap look on a light ground: soft lavender-white with the violet accent.",
+        monospace = false,
+        light = true,
+        palette = BlapPalette(
+            main = Color(0xfffbfaff),
+            roomList = Color(0xfff0edf7),
+            composer = Color(0xffffffff),
+            textPrimary = Color(0xff1d1a29),
+            accent = Color(0xff6750d6),
+            onAccent = Color(0xffffffff),
+            accent2 = Color(0xffa04fd6),
+            danger = Color(0xffcc3550),
+        ),
+    ),
+    SolarizedLight(
+        id = "solarized-light",
+        title = "Solarized Light",
+        description = "The light half of Solarized: warm cream with a teal accent.",
+        monospace = false,
+        light = true,
+        palette = BlapPalette(
+            main = Color(0xfffdf6e3),
+            roomList = Color(0xffeee8d5),
+            composer = Color(0xfffffbef),
+            textPrimary = Color(0xff073642),
+            accent = Color(0xff1a827a),
+            onAccent = Color(0xfffdf6e3),
+            accent2 = Color(0xff268bd2),
+            danger = Color(0xffdc322f),
+        ),
     );
 
-    /** The dark colour table for this skin. The default skin is Blap's stock table, untouched. */
+    /** The colour table for this skin. The default skin is Blap's stock dark table, untouched. */
     val colors: SemanticColors by lazy {
-        if (this == Blap) compoundColorsDark else blapSkinColors(palette)
+        if (this == Blap) compoundColorsDark else blapSkinColors(palette, light)
     }
 
     companion object {

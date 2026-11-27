@@ -66,9 +66,14 @@ class DefaultEnterpriseService(
     }
 
     override fun semanticColorsFlow(sessionId: SessionId?): Flow<SemanticColorsLightDark> {
-        // Blap: the dark colour table is the chosen skin's. Light is untouched (and not selectable).
+        // Blap: the chosen skin's colour table, on whichever side (light or dark) the skin is drawn.
         return BlapSkins.current.map { skin ->
-            SemanticColorsLightDark(light = SemanticColorsLightDark.default.light, dark = skin.colors)
+            val default = SemanticColorsLightDark.default
+            if (skin.light) {
+                SemanticColorsLightDark(light = skin.colors, dark = default.dark)
+            } else {
+                SemanticColorsLightDark(light = default.light, dark = skin.colors)
+            }
         }
     }
 
