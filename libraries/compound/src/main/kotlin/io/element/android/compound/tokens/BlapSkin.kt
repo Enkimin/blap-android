@@ -109,6 +109,22 @@ enum class BlapSkin(
             danger = Color(0xffff4d7a),
         ),
     ),
+    Midnight(
+        id = "midnight",
+        title = "Midnight",
+        description = "Deep navy blues with a bright blue accent.",
+        monospace = false,
+        palette = BlapPalette(
+            main = Color(0xff111a2c),
+            roomList = Color(0xff0c1322),
+            composer = Color(0xff1a2540),
+            textPrimary = Color(0xffe6edf7),
+            accent = Color(0xff4c8dff),
+            onAccent = Color(0xff04101f),
+            accent2 = Color(0xff38c7e8),
+            danger = Color(0xfff0697a),
+        ),
+    ),
     BlapLight(
         id = "blap-light",
         title = "Blap Light",
