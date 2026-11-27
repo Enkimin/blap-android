@@ -30,6 +30,7 @@ import io.element.android.features.preferences.impl.analytics.AnalyticsSettingsN
 import io.element.android.features.preferences.impl.blockedusers.BlockedUsersNode
 import io.element.android.features.preferences.impl.developer.DeveloperSettingsNode
 import io.element.android.features.preferences.impl.labs.LabsNode
+import io.element.android.features.preferences.impl.themes.BlapThemesNode
 import io.element.android.features.preferences.impl.location.LocationSettingsNode
 import io.element.android.features.preferences.impl.media.MediaSettingsNode
 import io.element.android.features.preferences.impl.moderation.ModerationAndSafetyNode
@@ -92,6 +93,9 @@ class PreferencesFlowNode(
 
         @Parcelize
         data object Labs : NavTarget
+
+        @Parcelize
+        data object BlapThemes : NavTarget
 
         @Parcelize
         data object AnalyticsSettings : NavTarget
@@ -178,6 +182,10 @@ class PreferencesFlowNode(
                         backstack.push(NavTarget.Labs)
                     }
 
+                    override fun navigateToThemes() {
+                        backstack.push(NavTarget.BlapThemes)
+                    }
+
                     override fun navigateToBugReport() {
                         callback.navigateToBugReport()
                     }
@@ -231,6 +239,14 @@ class PreferencesFlowNode(
                     }
                 }
                 createNode<DeveloperSettingsNode>(buildContext, listOf(developerSettingsCallback))
+            }
+            NavTarget.BlapThemes -> {
+                val callback = object : BlapThemesNode.Callback {
+                    override fun onDone() {
+                        backstack.pop()
+                    }
+                }
+                createNode<BlapThemesNode>(buildContext, listOf(callback))
             }
             NavTarget.Labs -> {
                 val callback = object : LabsNode.Callback {

@@ -44,6 +44,7 @@ class PreferencesRootNode(
         fun navigateToMediaSettings()
         fun navigateToLocationSettings()
         fun navigateToLabs()
+        fun navigateToThemes()
     }
 
     private val callback: Callback = callback()
@@ -81,6 +82,7 @@ class PreferencesRootNode(
             onOpenMediaSettings = callback::navigateToMediaSettings,
             onOpenLocationSettings = callback::navigateToLocationSettings,
             onOpenLabs = callback::navigateToLabs,
+            onOpenThemes = callback::navigateToThemes,
             onOpenLockScreenSettings = callback::navigateToLockScreenSettings,
             onOpenRageShake = callback::navigateToBugReport,
             onSecureBackupClick = callback::navigateToSecureBackup,

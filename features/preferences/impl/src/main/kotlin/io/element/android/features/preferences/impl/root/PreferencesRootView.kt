@@ -17,12 +17,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
+import io.element.android.compound.tokens.BlapSkins
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.preferences.impl.R
@@ -36,7 +39,6 @@ import io.element.android.libraries.designsystem.components.async.AsyncActionInd
 import io.element.android.libraries.designsystem.components.async.AsyncIndicator
 import io.element.android.libraries.designsystem.components.list.ListItemContent
 import io.element.android.libraries.designsystem.components.preferences.PreferenceCategory
-import io.element.android.libraries.designsystem.components.preferences.PreferenceDropdown
 import io.element.android.libraries.designsystem.components.preferences.PreferencePage
 import io.element.android.libraries.designsystem.preview.ElementPreviewDark
 import io.element.android.libraries.designsystem.preview.ElementPreviewLight
@@ -81,6 +83,8 @@ fun PreferencesRootView(
     onSignOutClick: () -> Unit,
     onDeactivateClick: () -> Unit,
     modifier: Modifier = Modifier,
+    // Blap: opens the Themes screen
+    onOpenThemes: () -> Unit = {},
 ) {
     val snackbarHostState = rememberSnackbarHostState(snackbarMessage = state.snackbarMessage)
 
@@ -134,6 +138,7 @@ fun PreferencesRootView(
                 onOpenLockScreenSettings = onOpenLockScreenSettings,
                 onOpenMediaSettings = onOpenMediaSettings,
                 onOpenLocationSettings = onOpenLocationSettings,
+                onOpenThemes = onOpenThemes,
             )
             // General section
             GeneralSection(
@@ -213,33 +218,39 @@ private fun AppSettingsSection(
     onOpenLockScreenSettings: () -> Unit,
     onOpenLocationSettings: () -> Unit,
     onOpenMediaSettings: () -> Unit,
+    onOpenThemes: () -> Unit,
 ) {
     PreferenceCategory(
         title = stringResource(CommonStrings.common_app_settings),
     ) {
-        PreferenceDropdown(
-            icon = CompoundIcons.DarkMode(),
-            dropDownIcon = CompoundIcons.ChevronUpDown(),
-            title = stringResource(id = CommonStrings.common_appearance),
-            selectedOption = state.theme,
-            options = state.availableThemeOptions,
-            onSelectOption = { themeOption ->
-                state.eventSink(PreferencesRootEvent.SetTheme(themeOption))
-            }
+        // Blap: the Themes screen replaces upstream's System / Light / Dark dropdown.
+        // Blap is dark-only until its light themes are done.
+        val skin by BlapSkins.current.collectAsState()
+        ListItem(
+            content = { Text("Themes") },
+            supportingContent = { Text(skin.title) },
+            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.DarkMode())),
+            onClick = onOpenThemes,
         )
         ListItem(
             content = { Text(stringResource(id = CommonStrings.common_media_upload_quality)) },
+            // Blap: one line saying what is behind the row
+            supportingContent = { Text("How much photos and videos are shrunk before they are sent.") },
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Image())),
             onClick = onOpenMediaSettings,
         )
         ListItem(
             content = { Text(stringResource(id = CommonStrings.common_screen_lock)) },
+            // Blap: one line saying what is behind the row
+            supportingContent = { Text("Ask for a PIN or fingerprint when Blap opens.") },
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Lock())),
             onClick = onOpenLockScreenSettings,
         )
         if (state.showLocationSettings) {
             ListItem(
                 content = { Text(stringResource(id = CommonStrings.common_location_sharing)) },
+                // Blap: one line saying what is behind the row
+                supportingContent = { Text("How precisely and how often your live location is shared in a chat.") },
                 leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.LocationPin())),
                 onClick = onOpenLocationSettings,
             )
@@ -269,12 +280,16 @@ private fun ColumnScope.GeneralSection(
     if (state.showLabsItem) {
         ListItem(
             content = { Text(stringResource(id = R.string.screen_labs_title)) },
+            // Blap: one line saying what is behind the row
+            supportingContent = { Text("Unfinished features. Turning one on can break things.") },
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Labs())),
             onClick = onOpenLabs,
         )
     }
     ListItem(
         content = { Text(stringResource(id = CommonStrings.common_about)) },
+        // Blap: one line saying what is behind the row
+        supportingContent = { Text("Version, licences and legal notices.") },
         leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Info())),
         onClick = onOpenAbout,
     )
@@ -311,10 +326,14 @@ private fun BlapUpdateRow(
         BlapUpdateCheckState.Checking -> "Checking…"
         BlapUpdateCheckState.NoUpdate -> "No update found"
         is BlapUpdateCheckState.Available -> listOfNotNull(
-            sizeText,
-            "you're on mobile data".takeIf { state.info.metered },
-            "the system installer opens after download",
-        ).joinToString(" · ")
+            // what the update is, in the words of the release notes
+            state.info.summary,
+            listOfNotNull(
+                sizeText,
+                "you're on mobile data".takeIf { state.info.metered },
+                "the system installer opens after download",
+            ).joinToString(" · "),
+        ).joinToString("\n")
         is BlapUpdateCheckState.Downloading -> null
         is BlapUpdateCheckState.Failed -> "Download failed — check your connection"
     }

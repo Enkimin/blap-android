@@ -123,4 +123,6 @@ data class BlapUpdateBannerState(
     val sizeBytes: Long? = null,
     /** Active network was metered (mobile data) when the update was found. */
     val metered: Boolean = false,
+    /** One line saying what the update is, from the release notes. */
+    val summary: String? = null,
 )

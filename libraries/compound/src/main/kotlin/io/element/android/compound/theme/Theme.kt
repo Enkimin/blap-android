@@ -53,9 +53,10 @@ private fun isSystemThemeDark(): Boolean {
 }
 
 fun Flow<String?>.mapToTheme(allowBlackTheme: Boolean): Flow<Theme> = map {
+    // Blap ships dark-only until its light themes are done: whatever was stored (System or
+    // Light from an older build, or nothing) is drawn dark. Black stays available where allowed.
     when (it) {
-        // Blap: match the desktop client, which ships dark-only. System/Light stay selectable.
-        null -> Theme.Dark
-        else -> Theme.valueOf(it)
+        Theme.Black.name -> Theme.Black
+        else -> Theme.Dark
     }.coerceBlackTheme(allowBlackTheme)
 }

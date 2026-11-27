@@ -10,6 +10,7 @@ package io.element.android.features.preferences.impl.developer
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.runtime.Composable
@@ -79,6 +80,14 @@ fun DeveloperSettingsView(
         title = stringResource(id = CommonStrings.common_developer_options)
     ) {
         // Note: this is OK to hardcode strings in this debug screen.
+        // Blap: say plainly what this screen is before anyone flips something.
+        Text(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            text = "These switches are for testing Blap. Changing them can break calls, notifications or how the app looks. " +
+                "If something goes wrong, come back here and put it back.",
+            style = ElementTheme.typography.fontBodyMdRegular,
+            color = ElementTheme.colors.textCriticalPrimary,
+        )
         AppDeveloperSettingsView(
             state = state.appDeveloperSettingsState,
         )

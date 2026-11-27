@@ -70,8 +70,10 @@ fun LabsView(
         header = {
             IconTitleSubtitleMolecule(
                 modifier = Modifier.padding(top = 24.dp, start = 24.dp, end = 24.dp),
-                title = stringResource(R.string.screen_labs_header_title),
-                subTitle = stringResource(R.string.screen_labs_header_description),
+                // Blap: a plain warning instead of upstream's "Feeling experimental?" invitation
+                title = "Experiments that can break things",
+                subTitle = "These features are unfinished. Turning one on can make Blap misbehave or lose its look. " +
+                    "If something goes wrong, come back here and turn it off.",
                 iconStyle = BigIcon.Style.Default(CompoundIcons.Labs())
             )
         },

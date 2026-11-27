@@ -58,6 +58,14 @@ fun BlapUpdateBanner(
                     style = ElementTheme.typography.fontBodyMdMedium,
                     color = ElementTheme.colors.textPrimary,
                 )
+                if (!state.downloading && !state.failed && state.summary != null) {
+                    // what the update is, in the words of the release notes; wraps over as many lines as it needs
+                    Text(
+                        text = state.summary,
+                        style = ElementTheme.typography.fontBodySmRegular,
+                        color = ElementTheme.colors.textPrimary,
+                    )
+                }
                 if (!state.downloading) {
                     val size = blapFormatSize(state.sizeBytes)
                     Text(

@@ -27,7 +27,7 @@ object BlapFonts {
         variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
     )
 
-    val sans: FontFamily = FontFamily(
+    private val hankenGrotesk: FontFamily = FontFamily(
         sansFont(FontWeight.W400),
         sansFont(FontWeight.W500),
         sansFont(FontWeight.W600),
@@ -37,4 +37,24 @@ object BlapFonts {
         sansFont(FontWeight.W600, FontStyle.Italic),
         sansFont(FontWeight.W700, FontStyle.Italic),
     )
+
+    private fun monoFont(weight: FontWeight) = Font(
+        resId = R.font.jetbrains_mono,
+        weight = weight,
+        variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+    )
+
+    /** JetBrains Mono, the typeface the desktop client uses for its monospace skins. Italics are synthesised. */
+    private val jetBrainsMono: FontFamily = FontFamily(
+        monoFont(FontWeight.W400),
+        monoFont(FontWeight.W500),
+        monoFont(FontWeight.W600),
+        monoFont(FontWeight.W700),
+    )
+
+    /**
+     * The app's typeface. Decided once, when the first text style is built, from the skin
+     * the process started with: see [BlapSkins].
+     */
+    val sans: FontFamily = if (BlapSkins.startedMonospace) jetBrainsMono else hankenGrotesk
 }

@@ -31,7 +31,30 @@ data class BlapUpdateInfo(
     val sizeBytes: Long? = null,
     /** True when the active network was metered (mobile data) at check time. */
     val metered: Boolean = false,
+    /** One line saying what the update is, from the release notes; null when they do not open with one. */
+    val summary: String? = null,
 )
+
+/**
+ * The first plain paragraph of a release's Markdown notes, before any section heading
+ * other than the title. Same rule as the desktop client, so one line written at the top
+ * of a release ("This update adds themes.") shows up in both apps.
+ */
+fun blapReleaseSummary(notes: String?): String? {
+    var titles = 0
+    for (raw in notes.orEmpty().lineSequence()) {
+        val line = raw.trim()
+        if (line.isEmpty()) continue
+        if (line.startsWith("#")) {
+            val level = line.takeWhile { it == '#' }.length
+            if (level > 2 || ++titles > 1) return null
+            continue
+        }
+        if (line.startsWith("- ") || line.startsWith("* ")) return null
+        return line.replace("`", "").replace("**", "")
+    }
+    return null
+}
 
 fun interface BlapUpdateChecker {
     /** Returns the newer release to offer, or null when up to date (or on any error). */
@@ -63,6 +86,7 @@ class DefaultBlapUpdateChecker(
             apkUrl = asset.downloadUrl,
             sizeBytes = asset.size?.takeIf { it > 0 },
             metered = isOnMeteredNetwork(),
+            summary = blapReleaseSummary(release.body),
         )
     }
 
@@ -105,6 +129,7 @@ class DefaultBlapUpdateChecker(
 internal data class GiteaRelease(
     @SerialName("tag_name") val tagName: String,
     @SerialName("assets") val assets: List<GiteaAsset> = emptyList(),
+    @SerialName("body") val body: String? = null,
 )
 
 @Serializable

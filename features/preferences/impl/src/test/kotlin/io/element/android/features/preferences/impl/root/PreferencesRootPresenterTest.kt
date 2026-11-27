@@ -121,18 +121,12 @@ class PreferencesRootPresenterTest {
             // Skip until the initial data is loaded
             skipItems(1)
 
-            // Blap: an unset theme preference means Dark, not System
+            // Blap is dark-only: whatever is stored, the app draws (and reports) Dark.
             with(awaitItem()) {
                 assertThat(theme).isEqualTo(ThemeOption.Dark)
                 eventSink(PreferencesRootEvent.SetTheme(ThemeOption.Light))
             }
-            with(awaitItem()) {
-                assertThat(theme).isEqualTo(ThemeOption.Light)
-                eventSink(PreferencesRootEvent.SetTheme(ThemeOption.System))
-            }
-            with(awaitItem()) {
-                assertThat(theme).isEqualTo(ThemeOption.System)
-            }
+            expectNoEvents()
         }
     }
 

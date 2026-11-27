@@ -75,6 +75,8 @@ private fun ManageAccountSection(
         state.accountManagementUrl?.let { url ->
             ListItem(
                 content = { Text(stringResource(id = CommonStrings.action_manage_account_and_devices)) },
+                // Blap: one line saying what is behind the row
+                supportingContent = { Text("Change your password or email, and sign out your other devices.") },
                 leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.UserProfile())),
                 trailingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.PopOut())),
                 onClick = { onManageAccountClick(url) },
@@ -83,6 +85,8 @@ private fun ManageAccountSection(
         if (state.showLinkNewDevice) {
             ListItem(
                 content = { Text(stringResource(id = CommonStrings.common_link_new_device)) },
+                // Blap: one line saying what is behind the row
+                supportingContent = { Text("Sign in on another phone or computer by scanning a code.") },
                 leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Devices())),
                 onClick = onLinkNewDeviceClick,
             )
@@ -98,12 +102,16 @@ private fun ColumnScope.OtherSettingsSection(
 ) {
     ListItem(
         content = { Text(stringResource(id = R.string.screen_notification_settings_title)) },
+        // Blap: one line saying what is behind the row
+        supportingContent = { Text("What notifies you, and which sound it makes.") },
         leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Notifications())),
         onClick = onOpenNotificationSettings,
     )
     if (state.showSecureBackup) {
         ListItem(
             content = { Text(stringResource(id = CommonStrings.common_encryption)) },
+            // Blap: one line saying what is behind the row
+            supportingContent = { Text("Key storage and recovery, so a new device can read your old messages.") },
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Key())),
             trailingContent = ListItemContent.Badge.takeIf { state.showSecureBackupBadge },
             onClick = onSecureBackupClick,
@@ -122,6 +130,8 @@ private fun ColumnScope.GeneralSection(
     HorizontalDivider()
     ListItem(
         content = { Text(stringResource(id = CommonStrings.common_moderation_and_safety)) },
+        // Blap: one line saying what is behind the row
+        supportingContent = { Text("Blocked people, who may invite you, and whether media shows before you tap it.") },
         leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Admin())),
         onClick = onModerationAndSafetyClick,
     )
@@ -129,6 +139,8 @@ private fun ColumnScope.GeneralSection(
     if (state.canReportBug) {
         ListItem(
             content = { Text(stringResource(id = CommonStrings.common_report_a_problem)) },
+            // Blap: one line saying what is behind the row
+            supportingContent = { Text("Send a description and logs to help fix a bug.") },
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.ChatProblem())),
             onClick = onOpenRageShake,
         )

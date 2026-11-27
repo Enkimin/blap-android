@@ -212,46 +212,19 @@ class PreferencesRootViewTest : RobolectricTest() {
         onNodeWithText(activity!!.getString(CommonStrings.common_add_another_account)).assertDoesNotExist()
     }
 
+    // Blap: the Themes row replaces upstream's System / Light / Dark dropdown.
     @Test
-    fun `clicking on another theme emits the expected event`() = runAndroidComposeUiTest {
-        val eventsRecorder = EventsRecorder<PreferencesRootEvent>()
-        setView(
-            aPreferencesRootState(
-                eventSink = eventsRecorder,
-            ),
-        )
-        val appearance = activity!!.getString(CommonStrings.common_appearance)
-        onNode(hasText(appearance) and hasClickAction()).performScrollTo().performClick()
-        clickOn(R.string.theme_dark)
-        eventsRecorder.assertSingle(PreferencesRootEvent.SetTheme(ThemeOption.Dark))
-    }
-
-    @Test
-    fun `black theme is shown when available`() = runAndroidComposeUiTest {
+    fun `click on Themes invokes the expected callback`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<PreferencesRootEvent>(expectEvents = false)
-        setView(
-            aPreferencesRootState(
-                availableThemeOptions = ThemeOption.entries.toImmutableList(),
-                eventSink = eventsRecorder,
-            ),
-        )
-        val appearance = activity!!.getString(CommonStrings.common_appearance)
-        onNode(hasText(appearance) and hasClickAction()).performScrollTo().performClick()
-        assertNodeWithTextIsDisplayed(R.string.theme_black)
-    }
-
-    @Test
-    fun `black theme is hidden when unavailable`() = runAndroidComposeUiTest {
-        val eventsRecorder = EventsRecorder<PreferencesRootEvent>(expectEvents = false)
-        setView(
-            aPreferencesRootState(
-                availableThemeOptions = ThemeOption.entries.filterNot { it == ThemeOption.Black }.toImmutableList(),
-                eventSink = eventsRecorder,
-            ),
-        )
-        val appearance = activity!!.getString(CommonStrings.common_appearance)
-        onNode(hasText(appearance) and hasClickAction()).performScrollTo().performClick()
-        assertNoNodeWithText(R.string.theme_black)
+        ensureCalledOnce { callback ->
+            setView(
+                aPreferencesRootState(
+                    eventSink = eventsRecorder,
+                ),
+                onOpenThemes = callback,
+            )
+            onNode(hasText("Themes") and hasClickAction()).performScrollTo().performClick()
+        }
     }
 
     @Test
@@ -446,6 +419,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setView(
     onOpenNotificationSettings: () -> Unit = EnsureNeverCalled(),
     onSignOutClick: () -> Unit = EnsureNeverCalled(),
     onDeactivateClick: () -> Unit = EnsureNeverCalled(),
+    onOpenThemes: () -> Unit = EnsureNeverCalled(),
 ) {
     setContent {
         PreferencesRootView(
@@ -470,6 +444,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setView(
             onOpenNotificationSettings = onOpenNotificationSettings,
             onSignOutClick = onSignOutClick,
             onDeactivateClick = onDeactivateClick,
+            onOpenThemes = onOpenThemes,
         )
     }
 }

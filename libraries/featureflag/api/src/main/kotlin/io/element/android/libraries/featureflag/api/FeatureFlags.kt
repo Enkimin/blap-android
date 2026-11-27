@@ -161,7 +161,8 @@ enum class FeatureFlags(
         description = "Use Element's Rooms/Messages search screen (with search history) on the home screen instead of " +
             "Blap's combined Chats + Messages list. Requires message search to be enabled.",
         defaultValue = { false },
-        isFinished = false,
+        // Blap: not offered in developer options. It replaces Blap's own search with a screen Blap does not style or test.
+        isFinished = true,
     ),
     NewTimelineEventRenderer(
         key = "feature.new_timeline_event_renderer",
@@ -178,7 +179,8 @@ enum class FeatureFlags(
         title = "Native calls (experimental)",
         description = "Place calls with the native MatrixRTC stack instead of the Element Call WebView.",
         defaultValue = { false },
-        isFinished = false,
+        // Blap: not offered in developer options. Calls are Blap's Element Call build only.
+        isFinished = true,
     ),
     ReceiveNotificationsFromOtherSignedInAccounts(
         key = "feature.receive_notifications_from_other_signed_in_accounts",

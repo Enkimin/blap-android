@@ -546,6 +546,7 @@ class RoomListPresenter(
                     progress = blapUpdateProgress,
                     sizeBytes = info.sizeBytes,
                     metered = info.metered,
+                    summary = info.summary,
                 )
             },
         )

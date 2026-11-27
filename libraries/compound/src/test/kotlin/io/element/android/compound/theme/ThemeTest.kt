@@ -103,4 +103,25 @@ class ThemeTest : RobolectricTest() {
                 awaitComplete()
             }
     }
+
+    // Blap ships dark-only until its light themes are done.
+    @Test
+    fun `mapToTheme draws dark whatever was stored`() = runTest {
+        flowOf(null, Theme.System.name, Theme.Light.name, Theme.Dark.name)
+            .mapToTheme(allowBlackTheme = true)
+            .test {
+                repeat(4) { assertThat(awaitItem()).isEqualTo(Theme.Dark) }
+                awaitComplete()
+            }
+    }
+
+    @Test
+    fun `mapToTheme keeps black when it is allowed`() = runTest {
+        flowOf(Theme.Black.name)
+            .mapToTheme(allowBlackTheme = true)
+            .test {
+                assertThat(awaitItem()).isEqualTo(Theme.Black)
+                awaitComplete()
+            }
+    }
 }

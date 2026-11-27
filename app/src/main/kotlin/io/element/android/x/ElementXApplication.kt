@@ -16,6 +16,7 @@ import androidx.startup.AppInitializer
 import androidx.work.Configuration
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.createGraphFactory
+import io.element.android.compound.tokens.BlapSkins
 import io.element.android.call.ui.ElementCallActivity
 import io.element.android.libraries.architecture.bindings
 import io.element.android.libraries.di.DependencyInjectionGraphOwner
@@ -51,6 +52,9 @@ class ElementXApplication private constructor(
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate() {
         super.onCreate()
+
+        // Blap: before anything draws. The skin decides the typeface text styles are built with.
+        BlapSkins.init(this)
 
         enableStrictMode()
 
