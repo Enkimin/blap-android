@@ -8,6 +8,10 @@
 package io.element.android.libraries.blapupdate
 
 object BlapUpdateConfig {
-    /** Public Gitea API — same feed Obtainium and the desktop updater use. */
-    const val LATEST_RELEASE_URL: String = "https://git.utn.lol/api/v1/repos/enki/blap-android/releases/latest"
+    /**
+     * GitHub releases of Enkimin/blap-android, the same feed Obtainium uses (moved off
+     * git.utn.lol in 1.2.1). The release JSON has the same fields the checker reads from
+     * Gitea: tag_name, body, and assets with name / browser_download_url / size.
+     */
+    const val LATEST_RELEASE_URL: String = "https://api.github.com/repos/Enkimin/blap-android/releases/latest"
 }
