@@ -37,7 +37,7 @@ import org.gradle.jvm.toolchain.JavaLanguageVersion
  */
 private const val versionMajor = 1
 private const val versionMinor = 2
-private const val versionPatch = 0
+private const val versionPatch = 1
 
 // Dev-test suffix for pre-release sideload builds; set to "" for real releases.
 private const val versionSuffix = ""
