@@ -45,6 +45,8 @@ import io.element.android.libraries.push.api.notifications.sound.NotificationSou
 import io.element.android.libraries.push.api.notifications.sound.NotificationSoundCopier.SoundSlot
 import io.element.android.libraries.pushproviders.api.Distributor
 import io.element.android.libraries.pushproviders.api.PushProvider
+import io.element.android.libraries.pushproviders.api.PushServerConfigurable
+import io.element.android.libraries.pushproviders.api.normalizePushServerUrl
 import io.element.android.libraries.pushstore.api.UserPushStore
 import io.element.android.libraries.pushstore.api.UserPushStoreFactory
 import io.element.android.services.toolbox.api.strings.StringProvider
@@ -145,6 +147,35 @@ class NotificationSettingsPresenter(
 
         var showChangePushProviderDialog by remember { mutableStateOf(false) }
 
+        // Blap: the built-in ntfy provider lets the user choose its server.
+        var configurablePushServer by remember { mutableStateOf<PushServerConfigurable?>(null) }
+        var pushServerUrl by remember { mutableStateOf<String?>(null) }
+        var showChangePushServerDialog by remember { mutableStateOf(false) }
+        val changePushServerAction: MutableState<AsyncAction<Unit>> = remember { mutableStateOf(AsyncAction.Uninitialized) }
+        LaunchedEffect(refreshPushProvider) {
+            val configurable = pushService.getCurrentPushProvider(matrixClient.sessionId) as? PushServerConfigurable
+            configurablePushServer = configurable
+            pushServerUrl = configurable?.getServerUrl()
+        }
+
+        fun CoroutineScope.changePushServer(typedUrl: String) = launch {
+            showChangePushServerDialog = false
+            val configurable = configurablePushServer ?: return@launch
+            // Blank means "back to the default server"; anything else was validated by the dialog.
+            val newUrl = typedUrl.takeIf { it.isNotBlank() }?.let { normalizePushServerUrl(it) ?: return@launch }
+            changePushServerAction.value = AsyncAction.Loading
+            configurable.setServerUrl(matrixClient, newUrl?.takeIf { it != configurable.defaultServerUrl })
+                .fold(
+                    {
+                        changePushServerAction.value = AsyncAction.Uninitialized
+                        refreshPushProvider++
+                    },
+                    {
+                        changePushServerAction.value = AsyncAction.Failure(it)
+                    }
+                )
+        }
+
         val messageSound by remember { appPreferencesStore.getMessageSoundFlow() }.collectAsState(initial = NotificationSound.SystemDefault)
         val callRingtone by remember { appPreferencesStore.getCallRingtoneFlow() }.collectAsState(initial = NotificationSound.SystemDefault)
         val persistedMessageSoundTitle by remember { appPreferencesStore.getMessageSoundDisplayNameFlow() }.collectAsState(initial = null)
@@ -234,6 +265,11 @@ class NotificationSettingsPresenter(
                 NotificationSettingsEvent.ChangePushProvider -> showChangePushProviderDialog = true
                 NotificationSettingsEvent.CancelChangePushProvider -> showChangePushProviderDialog = false
                 is NotificationSettingsEvent.SetPushProvider -> localCoroutineScope.changePushProvider(distributors.getOrNull(event.index))
+                NotificationSettingsEvent.ChangePushServer -> showChangePushServerDialog = true
+                NotificationSettingsEvent.CancelChangePushServer -> showChangePushServerDialog = false
+                // Outlives the screen: half a server change would leave the session without push.
+                is NotificationSettingsEvent.SetPushServer -> sessionCoroutineScope.changePushServer(event.url)
+                NotificationSettingsEvent.ClearPushServerError -> changePushServerAction.value = AsyncAction.Uninitialized
                 is NotificationSettingsEvent.SetMessageSound -> applyMessageSound(
                     sound = event.sound,
                     sessionCoroutineScope = sessionCoroutineScope,
@@ -306,6 +342,14 @@ class NotificationSettingsPresenter(
             currentPushDistributor = currentDistributor,
             availablePushDistributors = availableDistributors,
             showChangePushProviderDialog = showChangePushProviderDialog,
+            pushServer = configurablePushServer?.let { configurable ->
+                NotificationSettingsState.PushServerUiState(
+                    url = pushServerUrl ?: configurable.defaultServerUrl,
+                    defaultUrl = configurable.defaultServerUrl,
+                    showDialog = showChangePushServerDialog,
+                    changeAction = changePushServerAction.value,
+                )
+            },
             fullScreenIntentPermissionsState = key(refreshFullScreenIntentSettings) { fullScreenIntentPermissionsPresenter.present() },
             messageSound = NotificationSettingsState.SoundChannelUiState(
                 sound = effectiveMessageSound,

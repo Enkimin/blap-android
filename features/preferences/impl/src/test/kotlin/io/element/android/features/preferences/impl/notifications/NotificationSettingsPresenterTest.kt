@@ -8,7 +8,9 @@
 
 package io.element.android.features.preferences.impl.notifications
 
+import app.cash.turbine.ReceiveTurbine
 import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.ShowAllActivityInRoomListFeature
@@ -346,6 +348,67 @@ class NotificationSettingsPresenterTest {
             assertThat(withNewProvider.currentPushDistributor).isInstanceOf(AsyncData.Loading::class.java)
             val lastItem = awaitItem()
             assertThat(lastItem.currentPushDistributor).isInstanceOf(AsyncData.Failure::class.java)
+        }
+    }
+
+    @Test
+    fun `present - no push server row when the provider has no server to choose`() = runTest {
+        val presenter = createNotificationSettingsPresenter(pushService = createFakePushService())
+        presenter.test {
+            assertThat(awaitLastSequentialItem().pushServer).isNull()
+        }
+    }
+
+    @Test
+    fun `present - change push server`() = runTest {
+        val provider = FakeConfigurablePushProvider()
+        val presenter = createNotificationSettingsPresenter(
+            pushService = FakePushService(availablePushProviders = listOf(provider)),
+        )
+        presenter.test {
+            val initialState = awaitLastSequentialItem()
+            assertThat(initialState.pushServer?.url).isEqualTo("https://default.example.org")
+            assertThat(initialState.pushServer?.isDefault).isTrue()
+            initialState.eventSink(NotificationSettingsEvent.ChangePushServer)
+            assertThat(awaitItem().pushServer?.showDialog).isTrue()
+            initialState.eventSink(NotificationSettingsEvent.SetPushServer(" https://NTFY.example.org/ "))
+            val updatedState = awaitState { it.pushServer?.url == "https://ntfy.example.org" }
+            assertThat(provider.requestedServerUrls).containsExactly("https://ntfy.example.org")
+            assertThat(updatedState.pushServer?.url).isEqualTo("https://ntfy.example.org")
+            assertThat(updatedState.pushServer?.isDefault).isFalse()
+            assertThat(updatedState.pushServer?.showDialog).isFalse()
+            // An empty field goes back to the default server.
+            updatedState.eventSink(NotificationSettingsEvent.SetPushServer(""))
+            val resetState = awaitState { it.pushServer?.isDefault == true }
+            assertThat(provider.requestedServerUrls).containsExactly("https://ntfy.example.org", null).inOrder()
+            assertThat(resetState.pushServer?.isDefault).isTrue()
+        }
+    }
+
+    @Test
+    fun `present - a push server that cannot be used leaves the old one in place`() = runTest {
+        val provider = FakeConfigurablePushProvider(setServerUrlResult = { aPushServerFailure() })
+        val presenter = createNotificationSettingsPresenter(
+            pushService = FakePushService(availablePushProviders = listOf(provider)),
+        )
+        presenter.test {
+            val initialState = awaitLastSequentialItem()
+            initialState.eventSink(NotificationSettingsEvent.SetPushServer("https://down.example.org"))
+            val failedState = awaitState { it.pushServerAction()?.isFailure() == true }
+            assertThat(failedState.pushServerAction()?.isFailure()).isTrue()
+            assertThat(failedState.pushServer?.url).isEqualTo("https://default.example.org")
+            failedState.eventSink(NotificationSettingsEvent.ClearPushServerError)
+            assertThat(awaitState { it.pushServerAction()?.isFailure() == false }.pushServerAction()).isEqualTo(AsyncAction.Uninitialized)
+        }
+    }
+
+    /** The next state matching [predicate]; the change runs on the session scope, so states arrive over time. */
+    private suspend fun ReceiveTurbine<NotificationSettingsState>.awaitState(
+        predicate: (NotificationSettingsState) -> Boolean,
+    ): NotificationSettingsState {
+        while (true) {
+            val state = awaitItem()
+            if (predicate(state)) return state
         }
     }
 

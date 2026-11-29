@@ -23,6 +23,8 @@ data class NotificationSettingsState(
     val currentPushDistributor: AsyncData<Distributor>,
     val availablePushDistributors: ImmutableList<Distributor>,
     val showChangePushProviderDialog: Boolean,
+    /** Null when the current push provider has no server the user can choose. */
+    val pushServer: PushServerUiState?,
     val fullScreenIntentPermissionsState: FullScreenIntentPermissionsState,
     val messageSound: SoundChannelUiState,
     val callRingtone: SoundChannelUiState,
@@ -79,8 +81,22 @@ data class NotificationSettingsState(
     )
 
     /**
-     * Whether the advanced settings should be shown.
-     * This is true if the current push distributor is in a failure state or if there are multiple push distributors available.
+     * The push server row of the advanced settings (Blap's built-in ntfy push).
+     * [url] is the server in use, [defaultUrl] the one used when the user has not chosen any.
      */
-    val showAdvancedSettings: Boolean = currentPushDistributor.isFailure() || availablePushDistributors.size > 1
+    data class PushServerUiState(
+        val url: String,
+        val defaultUrl: String,
+        val showDialog: Boolean,
+        val changeAction: AsyncAction<Unit>,
+    ) {
+        val isDefault: Boolean = url == defaultUrl
+    }
+
+    /**
+     * Whether the advanced settings should be shown.
+     * This is true if the current push distributor is in a failure state, if there are multiple push distributors
+     * available, or if the push server can be chosen.
+     */
+    val showAdvancedSettings: Boolean = currentPushDistributor.isFailure() || availablePushDistributors.size > 1 || pushServer != null
 }

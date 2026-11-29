@@ -22,6 +22,12 @@ sealed interface NotificationSettingsEvent {
     data object ChangePushProvider : NotificationSettingsEvent
     data object CancelChangePushProvider : NotificationSettingsEvent
     data class SetPushProvider(val index: Int) : NotificationSettingsEvent
+    data object ChangePushServer : NotificationSettingsEvent
+    data object CancelChangePushServer : NotificationSettingsEvent
+
+    /** [url] is what the user typed; blank means "use the default server". */
+    data class SetPushServer(val url: String) : NotificationSettingsEvent
+    data object ClearPushServerError : NotificationSettingsEvent
     data class SetMessageSound(val sound: NotificationSound) : NotificationSettingsEvent
     data class SetCallRingtone(val sound: NotificationSound) : NotificationSettingsEvent
     data object DismissMessageSoundCopyError : NotificationSettingsEvent

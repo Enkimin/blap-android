@@ -23,6 +23,10 @@ interface NtfyStoreBindings {
 interface NtfyStore {
     fun getServerUrl(): String
     fun setServerUrl(url: String?)
+
+    /** The server the pusher of this client secret was last registered on, if recorded. */
+    fun getRegisteredServerUrl(clientSecret: String): String?
+    fun setRegisteredServerUrl(clientSecret: String, url: String?)
     fun getTopic(clientSecret: String): String?
     fun setTopic(clientSecret: String, topic: String?)
     fun getClientSecretForTopic(topic: String): String?
@@ -52,6 +56,14 @@ class SharedPreferencesNtfyStore(
 
     override fun setServerUrl(url: String?) {
         sharedPreferences.edit { putString(PREFS_SERVER, url?.trimEnd('/')) }
+    }
+
+    override fun getRegisteredServerUrl(clientSecret: String): String? {
+        return sharedPreferences.getString(PREFS_REGISTERED_SERVER + clientSecret, null)
+    }
+
+    override fun setRegisteredServerUrl(clientSecret: String, url: String?) {
+        sharedPreferences.edit { putString(PREFS_REGISTERED_SERVER + clientSecret, url) }
     }
 
     override fun getTopic(clientSecret: String): String? {
@@ -114,6 +126,7 @@ class SharedPreferencesNtfyStore(
 
     companion object {
         private const val PREFS_SERVER = "NTFY_SERVER"
+        private const val PREFS_REGISTERED_SERVER = "NTFY_REGISTERED_SERVER_"
         private const val PREFS_TOPIC = "NTFY_TOPIC_"
         private const val PREFS_SECRET = "NTFY_SECRET_"
         private const val PREFS_DISTRIBUTOR = "NTFY_DISTRIBUTOR_"

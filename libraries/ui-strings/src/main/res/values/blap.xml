@@ -23,4 +23,10 @@
     <string name="blap_room_search_tab_links">Links</string>
     <string name="blap_room_search_hint">Search this chat</string>
     <string name="blap_room_search_no_results">No results</string>
+    <string name="blap_push_server_title">Push server</string>
+    <string name="blap_push_server_default">Blap\'s server</string>
+    <string name="blap_push_server_dialog_content">Notifications reach this phone through an ntfy server. Enter the address of your own to use it instead of Blap\'s. Your homeserver must be able to reach it.</string>
+    <string name="blap_push_server_dialog_hint">Leave empty to use Blap\'s server.</string>
+    <string name="blap_push_server_invalid">Enter an address that starts with https://</string>
+    <string name="blap_push_server_failed">Could not switch to that server. Check that the address is an ntfy server and that it is online. Your previous server is still in use.</string>
 </resources>

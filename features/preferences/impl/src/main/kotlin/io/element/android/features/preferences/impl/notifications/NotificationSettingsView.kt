@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.progressSemantics
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -27,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -34,6 +36,7 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.preferences.impl.R
 import io.element.android.libraries.androidutils.system.startNotificationSettingsIntent
+import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.coverage.ExcludeFromCoverage
 import io.element.android.libraries.designsystem.components.Announcement
@@ -42,6 +45,7 @@ import io.element.android.libraries.designsystem.components.async.AsyncActionVie
 import io.element.android.libraries.designsystem.components.dialogs.ErrorDialog
 import io.element.android.libraries.designsystem.components.dialogs.ListOption
 import io.element.android.libraries.designsystem.components.dialogs.SingleSelectionDialog
+import io.element.android.libraries.designsystem.components.dialogs.TextFieldDialog
 import io.element.android.libraries.designsystem.components.list.ListItemContent
 import io.element.android.libraries.designsystem.components.preferences.PreferenceCategory
 import io.element.android.libraries.designsystem.components.preferences.PreferencePage
@@ -59,6 +63,7 @@ import io.element.android.libraries.designsystem.utils.OnLifecycleEvent
 import io.element.android.libraries.fullscreenintent.api.FullScreenIntentPermissionsEvent
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.preferences.api.store.NotificationSound
+import io.element.android.libraries.pushproviders.api.normalizePushServerUrl
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -326,6 +331,63 @@ private fun AdvancedSettingsCategory(
                 }
             }
         )
+        state.pushServer?.let { pushServer ->
+            ListItem(
+                content = {
+                    Text(text = stringResource(id = CommonStrings.blap_push_server_title))
+                },
+                supportingContent = {
+                    Text(
+                        text = if (pushServer.isDefault) {
+                            stringResource(id = CommonStrings.blap_push_server_default)
+                        } else {
+                            pushServer.url.removePrefix("https://")
+                        }
+                    )
+                },
+                trailingContent = if (pushServer.changeAction.isLoading()) {
+                    ListItemContent.Custom {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .progressSemantics()
+                                .size(20.dp),
+                            strokeWidth = 2.dp
+                        )
+                    }
+                } else {
+                    null
+                },
+                onClick = {
+                    if (!pushServer.changeAction.isLoading()) {
+                        state.eventSink(NotificationSettingsEvent.ChangePushServer)
+                    }
+                }
+            )
+        }
+    }
+    state.pushServer?.let { pushServer ->
+        if (pushServer.showDialog) {
+            TextFieldDialog(
+                title = stringResource(id = CommonStrings.blap_push_server_title),
+                content = stringResource(id = CommonStrings.blap_push_server_dialog_content),
+                value = pushServer.url.takeIf { !pushServer.isDefault }.orEmpty(),
+                placeholder = pushServer.defaultUrl,
+                supportingText = stringResource(id = CommonStrings.blap_push_server_dialog_hint),
+                validation = { typed -> typed.isNullOrBlank() || normalizePushServerUrl(typed) != null },
+                onValidationErrorMessage = stringResource(id = CommonStrings.blap_push_server_invalid),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                submitText = stringResource(id = CommonStrings.action_save),
+                onSubmit = { typed -> state.eventSink(NotificationSettingsEvent.SetPushServer(typed)) },
+                onDismissRequest = { state.eventSink(NotificationSettingsEvent.CancelChangePushServer) },
+            )
+        }
+        if (pushServer.changeAction is AsyncAction.Failure) {
+            ErrorDialog(
+                title = stringResource(id = CommonStrings.blap_push_server_title),
+                content = stringResource(id = CommonStrings.blap_push_server_failed),
+                onSubmit = { state.eventSink(NotificationSettingsEvent.ClearPushServerError) },
+            )
+        }
     }
     if (state.showChangePushProviderDialog) {
         SingleSelectionDialog(
