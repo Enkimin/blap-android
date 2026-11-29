@@ -47,10 +47,10 @@ Blap is a small independent project. Before you install it, it helps to know:
 
 - **Android 7.0 or newer.** The universal APK is about 345 MB.
 - **It installs next to Element X**, as a separate app with its own login.
-- **Built-in push goes through the maintainer's ntfy server** (`blappush.utn.lol`), and the
-  app has no setting to change it. That server sees room and event IDs and timing, never
-  message content. To avoid it, install a UnifiedPush distributor app and pick it under
-  Settings → Notifications → Advanced.
+- **Built-in push goes through the maintainer's ntfy server** (`blappush.utn.lol`). That
+  server sees room and event IDs and timing, never message content. A setting to point the
+  app at your own ntfy server is being added. Until then, you can avoid it by installing a
+  UnifiedPush distributor app and picking it under Settings → Notifications → Advanced.
 - **Built-in push keeps a permanent notification** and needs the battery-optimization
   exemption to stay connected.
 - **Your layout stays on the device.** Chat order, custom sections and collapsed sections
