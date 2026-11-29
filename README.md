@@ -1,51 +1,107 @@
 # Blap Android
 
-The Android app for **[Blap](https://git.utn.lol/enki/blap)** — a cozy, Discord-style social
+The Android app for **[Blap](https://github.com/Enkimin/blap)**, a cozy, Discord-style social
 client for [Matrix](https://matrix.org).
 
 Blap Android is a fork of [Element X Android](https://github.com/element-hq/element-x-android)
 (Jetpack Compose UI on the [Matrix Rust SDK](https://github.com/matrix-org/matrix-rust-sdk)).
-The protocol, encryption, and sync engine are untouched upstream code — the app on top is
-rebuilt to match Blap's desktop experience. It works with any Matrix homeserver; nothing is
-hardcoded to any particular server.
+The protocol, encryption, and sync engine are untouched upstream code. The app on top is
+rebuilt to match Blap's desktop experience. It works with any Matrix homeserver, and no
+homeserver is hardcoded.
 
 ## What's different from Element X
 
-- **Discord-style home** — a space (server) rail with root spaces only, and the chat list
-  grouped into collapsible **Text / Voice / Direct Messages** sections with per-server
-  drag-to-arrange ordering. Rooms that live in a server stay out of Home.
-- **Your own sections** — create custom groups alongside Text / Voice / DMs, move chats into
-  them from the long-press menu, rename or delete them from the section header, and reorder
-  sections per server or on Home.
-- **In-chat search** — search icon in every room, with Discord-style **Text / Images / Links**
-  tabs; results jump straight to the message. Global message search lives in the chat-list
-  search too, powered by a local full-text index over your decrypted history.
-- **Google-free push** — notifications arrive over an embedded [ntfy](https://ntfy.sh)
-  connection to Blap's own push server (or any UnifiedPush distributor you prefer). No
-  Firebase, no Google Play Services required.
-- **Spoilers & media spoilers** — Discord's `||spoiler||` syntax and a spoiler eye-toggle on
-  image/video uploads, interoperating with Blap desktop.
-- **Bridge-aware DMs** — Telegram / Discord / WhatsApp / Signal chats bridged via mautrix and
-  friends get network badges in the DM list and network-labelled, network-colored
-  notifications.
-- **Starred DMs** — star the conversations you care about and flip the DM section to a
-  starred-only view, per server.
-- **Pending invites pinned** — new chat requests pin to the top of the DM section so they
-  can't be missed.
-- **Threads on by default**, voice-channel rows show who's in the call, and a slimmer,
-  quieter UI throughout.
-- **No telemetry** — analytics providers are compiled out of the app.
-- **Self-updating** — the app checks this Gitea's releases and offers new versions itself;
-  [Obtainium](https://github.com/ImranR98/Obtainium) works too, pointed at this repo.
+- **Discord-style home**: a server rail showing your top-level spaces, and a chat list grouped
+  into collapsible **Text / Voice / Direct Messages** sections. Rooms that live in a server
+  stay out of Home.
+- **Arrange it your way**: reorder chats per server from the long-press menu, create your own
+  sections, move chats into them, rename or delete them from the section header, and move
+  sections up or down.
+- **In-chat search**: a search icon in every room with **Text / Images / Links** tabs, and
+  results that jump straight to the message. The chat-list search also finds messages across
+  rooms, using an index kept on your phone.
+- **Google-free push**: notifications arrive over a built-in [ntfy](https://ntfy.sh)
+  connection, or through any UnifiedPush distributor app you install. No Firebase and no
+  Google Play Services.
+- **Spoilers**: Discord's `||spoiler||` syntax, plus a spoiler toggle on image and video
+  uploads that Blap desktop understands too.
+- **Bridge-aware DMs**: chats bridged from Discord, Telegram, WhatsApp, Signal, Slack, IRC and
+  XMPP (through mautrix and friends) get a network badge in the DM list, and their
+  notifications are labelled and colored by network.
+- **Starred DMs**: star the conversations you care about and flip the DM section to starred
+  only.
+- **Pending invites pinned**: new chat requests sit at the top of the list so they can't be
+  missed.
+- **Voice channels**: rows show who is in the call before you join.
+- **Themes**: the same 12 skins as Blap desktop, six dark and six light.
+- **Small things**: threads on by default, "Mark as read" and "Mark all as read" in the
+  long-press menus, proper code blocks you can scroll and copy, and "call started" pings kept
+  out of the timeline.
+- **No telemetry**: analytics and crash reporting are not part of the build.
+- **Self-updating**: the app checks GitHub for new releases and offers them itself, or let
+  [Obtainium](https://obtainium.imranr.dev) handle it (see below).
+
+## What to expect
+
+Blap is a small independent project. Before you install it, it helps to know:
+
+- **Android 7.0 or newer.** The universal APK is about 345 MB.
+- **It installs next to Element X**, as a separate app with its own login.
+- **Built-in push goes through the maintainer's ntfy server** (`blappush.utn.lol`), and the
+  app has no setting to change it. That server sees room and event IDs and timing, never
+  message content. To avoid it, install a UnifiedPush distributor app and pick it under
+  Settings → Notifications → Advanced.
+- **Built-in push keeps a permanent notification** and needs the battery-optimization
+  exemption to stay connected.
+- **Your layout stays on the device.** Chat order, custom sections and collapsed sections
+  don't sync to your other devices or to desktop.
+- **The Direct Messages section only appears on Home**, not inside a server.
+- **Message search fills in over time.** New messages are indexed as they arrive. Older
+  history is added in the background while the phone is charging on Wi-Fi.
+- **Media spoilers only blur in Blap.** Other Matrix clients show the image or video normally.
+- **Bridge badges are a best guess** from the other person's user ID.
+- **Some Element X features are gone**: "Report a problem", the follow-system light/dark
+  setting (you pick a skin instead), and native calls (calls use the bundled Element Call).
 
 ## Download
 
+### Obtainium (recommended)
+
+[Obtainium](https://obtainium.imranr.dev) installs Blap straight from the GitHub releases and
+keeps it up to date. Tap the badge on your phone:
+
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22lol.utn.blap%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FEnkimin%2Fblap-android%22%2C%22author%22%3A%22Enkimin%22%2C%22name%22%3A%22Blap%22%7D"><img src="docs/images/badge_obtainium.png" alt="Get it on Obtainium" height="64"></a>
+
+To add it by hand instead, paste `https://github.com/Enkimin/blap-android` into Obtainium's
+**Add App** screen.
+
+### Direct APK
+
 Grab the latest `blap-android-X.Y.Z-universal-release.apk` from the
-**[Releases page](https://git.utn.lol/enki/blap-android/releases)** and sideload it.
-On first install, allow "install unknown apps" for your browser/file manager, and tap the
-battery-optimization banner in the app so notifications survive the background.
+**[Releases page](https://github.com/Enkimin/blap-android/releases)** and sideload it. The app
+checks GitHub for new releases itself and offers them when they are out.
+
+### First run
+
+Allow "install unknown apps" for Obtainium, your browser, or your file manager when Android
+asks. Blap asks for the same permission the first time it installs an update for you. Then tap
+the battery-optimization banner in the app so notifications keep arriving in the background.
 
 Pre-release (`-devtest`) builds update to the matching full release like any other version.
+
+## How Blap is built
+
+Blap's code is written with [Claude](https://claude.com/claude-code), Anthropic's AI coding
+assistant, directed by a human maintainer who decides what gets built and how it should work.
+
+- **Tested by a human.** Every release is used and checked by the maintainer on a real phone
+  before it ships.
+- **Quality-checked by Claude.** Claude also reviews changes, runs builds, and runs the unit
+  tests.
+- **Automated tests are a work in progress.** The test suites are inherited from Element X,
+  and coverage of Blap's own features is still being revised.
+
+If something is broken, please [open an issue](https://github.com/Enkimin/blap-android/issues).
 
 ## Building
 
@@ -55,13 +111,21 @@ Requires JDK 21 and the Android SDK (compileSdk 37):
 ./gradlew assembleFdroidRelease
 ```
 
-APKs land in `app/build/outputs/apk/fdroid/release/`. The `fdroid` flavor is the Blap build —
-no Google bits.
+APKs land in `app/build/outputs/apk/fdroid/release/` as `app-fdroid-universal-release.apk`
+(release files are renamed by hand). The `fdroid` flavor is the Blap build, with no Google
+bits.
+
+## Source and mirrors
+
+Downloads and issues live on GitHub at
+[Enkimin/blap-android](https://github.com/Enkimin/blap-android). Development happens on
+[git.utn.lol/enki/blap-android](https://git.utn.lol/enki/blap-android), and the GitHub repo
+mirrors it.
 
 ## Related repos
 
-- **[blap](https://git.utn.lol/enki/blap)** — the desktop app (fork of Element Web/Desktop)
-- **[blap-element-call](https://git.utn.lol/enki/blap-element-call)** — the in-call UI (fork of Element Call)
+- **[blap](https://github.com/Enkimin/blap)** — the desktop app (fork of Element Web/Desktop)
+- **[blap-element-call](https://github.com/Enkimin/blap-element-call)** — the in-call UI (fork of Element Call)
 
 ## License & credits
 
