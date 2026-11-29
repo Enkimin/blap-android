@@ -21,7 +21,8 @@ homeserver is hardcoded.
   results that jump straight to the message. The chat-list search also finds messages across
   rooms, using an index kept on your phone.
 - **Google-free push**: notifications arrive over a built-in [ntfy](https://ntfy.sh)
-  connection, or through any UnifiedPush distributor app you install. No Firebase and no
+  connection, to Blap's server or one you choose, or through any UnifiedPush distributor app
+  you install. No Firebase and no
   Google Play Services.
 - **Spoilers**: Discord's `||spoiler||` syntax, plus a spoiler toggle on image and video
   uploads that Blap desktop understands too.
@@ -47,10 +48,10 @@ Blap is a small independent project. Before you install it, it helps to know:
 
 - **Android 7.0 or newer.** The universal APK is about 345 MB.
 - **It installs next to Element X**, as a separate app with its own login.
-- **Built-in push goes through the maintainer's ntfy server** (`blappush.utn.lol`). That
-  server sees room and event IDs and timing, never message content. A setting to point the
-  app at your own ntfy server is being added. Until then, you can avoid it by installing a
-  UnifiedPush distributor app and picking it under Settings → Notifications → Advanced.
+- **Built-in push goes through the maintainer's ntfy server** (`blappush.utn.lol`) unless you
+  change it. That server sees room and event IDs and timing, never message content. To use
+  your own ntfy server, set it under Settings → Notifications → Advanced → Push server. You
+  can also install a UnifiedPush distributor app and pick it on the same screen.
 - **Built-in push keeps a permanent notification** and needs the battery-optimization
   exemption to stay connected.
 - **Your layout stays on the device.** Chat order, custom sections and collapsed sections
