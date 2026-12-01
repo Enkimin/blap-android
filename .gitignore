@@ -112,3 +112,6 @@ lint/tmp/
 .DS_Store
 
 checkouts/**
+
+# Local secrets (zsp reads SIGN_WITH from here)
+.env

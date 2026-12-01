@@ -76,6 +76,13 @@ keeps it up to date. Tap the badge on your phone:
 To add it by hand instead, paste `https://github.com/Enkimin/blap-android` into Obtainium's
 **Add App** screen.
 
+### Zapstore
+
+Blap is listed on [Zapstore](https://zapstore.dev), the Nostr-based app store: search for
+**Blap** in the Zapstore app. The listing is published from the same GitHub releases and
+carries a proof that ties the APK's signing key to the developer's Nostr key. The listing is
+described by [`zapstore.yaml`](zapstore.yaml).
+
 ### Direct APK
 
 Grab the latest `blap-android-X.Y.Z-universal-release.apk` from the

@@ -1,0 +1,33 @@
+# Zapstore listing for Blap Android. Read by `zsp` (https://github.com/zapstore/zsp).
+# Releases are picked up from the GitHub release page; the signing key for Nostr events
+# comes from SIGN_WITH in the environment and is never stored in this repository.
+repository: https://github.com/Enkimin/blap-android
+release_filter: '^v[0-9]+\.[0-9]+\.[0-9]+$'
+match: 'universal-release\.apk$'
+
+name: Blap
+summary: A cozy, Discord-style social client for Matrix
+description: |
+  Blap is a cozy, Discord-style social client for [Matrix](https://matrix.org). It is a fork
+  of Element X Android: the protocol, encryption and sync engine are untouched upstream code,
+  and the app on top is rebuilt around servers, channels and direct messages. It works with
+  any Matrix homeserver.
+
+  - **Discord-style home**: a server rail for your spaces, and chats grouped into collapsible
+    Text / Voice / Direct Messages sections that you can reorder and extend with your own.
+  - **In-chat search** with Text / Images / Links tabs, using an index kept on your phone.
+  - **Google-free push**: notifications over a built-in ntfy connection, to Blap's server or
+    one you choose, or through any UnifiedPush distributor. No Firebase, no Play Services.
+  - **Bridge-aware DMs**: chats bridged from Discord, Telegram, WhatsApp, Signal, Slack, IRC
+    and XMPP get a network badge.
+  - **Spoilers**, starred DMs, pinned invites, and voice channels that show who is in the call.
+  - **12 themes**, six dark and six light, shared with Blap desktop.
+  - **No telemetry**: analytics and crash reporting are not part of the build.
+
+  Android 7.0 or newer. Installs next to Element X as a separate app.
+license: AGPL-3.0-only
+website: https://github.com/Enkimin/blap
+tags: [matrix, chat, messaging, social, communication]
+
+icon: ./appicon/element/src/main/ic_launcher-playstore.png
+metadata_sources: [github]
