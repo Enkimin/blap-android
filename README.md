@@ -62,7 +62,9 @@ Blap is a small independent project. Before you install it, it helps to know:
 - **Media spoilers only blur in Blap.** Other Matrix clients show the image or video normally.
 - **Bridge badges are a best guess** from the other person's user ID.
 - **Some Element X features are gone**: "Report a problem", the follow-system light/dark
-  setting (you pick a skin instead), and native calls (calls use the bundled Element Call).
+  setting (you pick a skin instead), native calls (calls use the bundled Element Call), and
+  Android Auto (notifications no longer show on a car screen; its manifest entry carries a
+  Google Play services name, and Blap ships nothing Google-labelled).
 
 ## Download
 

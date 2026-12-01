@@ -43,7 +43,9 @@ android {
     namespace = "io.element.android.x"
 
     defaultConfig {
-        applicationId = BuildTimeConfig.APPLICATION_ID
+        // Written out (it equals BuildTimeConfig.APPLICATION_ID) so that tools which read this file
+        // to match a published APK to its source, such as Zapstore's, can find the package name.
+        applicationId = "lol.utn.blap"
         targetSdk = Versions.TARGET_SDK
         versionCode = Versions.VERSION_CODE
         versionName = Versions.VERSION_NAME
