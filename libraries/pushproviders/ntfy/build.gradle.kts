@@ -1,4 +1,5 @@
 import extension.setupDependencyInjection
+import extension.testCommonDependencies
 
 /*
  * Copyright (c) 2026 Blap
@@ -36,4 +37,9 @@ dependencies {
     implementation(libs.network.okhttp.okhttp)
 
     implementation(libs.serialization.json)
+
+    testCommonDependencies(libs)
+    testImplementation(projects.libraries.matrix.test)
+    testImplementation(projects.libraries.push.test)
+    testImplementation(projects.libraries.pushstore.test)
 }
