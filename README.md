@@ -99,8 +99,10 @@ assistant, directed by a human maintainer who decides what gets built and how it
   before it ships.
 - **Quality-checked by Claude.** Claude also reviews changes, runs builds, and runs the unit
   tests.
-- **Automated tests are a work in progress.** The test suites are inherited from Element X,
-  and coverage of Blap's own features is still being revised.
+- **Automated tests.** The unit tests inherited from Element X have been revised to match
+  Blap's behaviour, and Blap's own features (the updater, built-in push, room list sections,
+  in-room search, spoilers) have tests of their own. Run them with
+  `./gradlew testDebugUnitTest`. The media upload tests need their sample files from Git LFS.
 
 If something is broken, please [open an issue](https://github.com/Enkimin/blap-android/issues).
 
