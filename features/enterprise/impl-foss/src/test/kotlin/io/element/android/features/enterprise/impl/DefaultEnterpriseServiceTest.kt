@@ -8,9 +8,13 @@
 
 package io.element.android.features.enterprise.impl
 
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import io.element.android.compound.colors.SemanticColorsLightDark
+import io.element.android.compound.tokens.BlapSkin
+import io.element.android.compound.tokens.BlapSkins
 import io.element.android.features.enterprise.api.BugReportUrl
 import io.element.android.libraries.androidutils.json.JsonProvider
 import io.element.android.libraries.core.uri.ensureProtocol
@@ -26,7 +30,9 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Test
+import org.junit.runner.RunWith
 
+@RunWith(AndroidJUnit4::class)
 class DefaultEnterpriseServiceTest {
     @Test
     fun accountProviderAllowList() = runTest {
@@ -52,13 +58,37 @@ class DefaultEnterpriseServiceTest {
         assertThat(defaultEnterpriseService.isEnterpriseUser(A_SESSION_ID)).isFalse()
     }
 
+    // Blap: the colours follow the chosen skin, so the flow stays open
     @Test
-    fun `semanticColorsFlow always emits the same value`() = runTest {
+    fun `semanticColorsFlow emits the colours of the current skin`() = runTest {
         val defaultEnterpriseService = createDefaultEnterpriseService()
         defaultEnterpriseService.semanticColorsFlow(null).test {
-            val initialState = awaitItem()
-            assertThat(initialState).isEqualTo(SemanticColorsLightDark.default)
-            awaitComplete()
+            // The default skin is the stock dark colour table
+            assertThat(awaitItem()).isEqualTo(SemanticColorsLightDark.default)
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun `semanticColorsFlow follows the skin, on the side the skin is drawn on`() = runTest {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        val defaultEnterpriseService = createDefaultEnterpriseService()
+        try {
+            defaultEnterpriseService.semanticColorsFlow(null).test {
+                skipItems(1)
+                val lightSkin = BlapSkin.entries.first { it.light }
+                BlapSkins.select(context, lightSkin)
+                assertThat(awaitItem()).isEqualTo(
+                    SemanticColorsLightDark(light = lightSkin.colors, dark = SemanticColorsLightDark.default.dark)
+                )
+                val darkSkin = BlapSkin.entries.first { !it.light && it != BlapSkin.Blap }
+                BlapSkins.select(context, darkSkin)
+                assertThat(awaitItem()).isEqualTo(
+                    SemanticColorsLightDark(light = SemanticColorsLightDark.default.light, dark = darkSkin.colors)
+                )
+            }
+        } finally {
+            BlapSkins.select(context, BlapSkin.Blap)
         }
     }
 
@@ -73,12 +103,11 @@ class DefaultEnterpriseServiceTest {
     }
 
     @Test
-    fun `semanticColorsFlow always emits the same value for a session`() = runTest {
+    fun `semanticColorsFlow emits the same colours for a session`() = runTest {
         val defaultEnterpriseService = createDefaultEnterpriseService()
         defaultEnterpriseService.semanticColorsFlow(A_SESSION_ID).test {
-            val initialState = awaitItem()
-            assertThat(initialState).isEqualTo(SemanticColorsLightDark.default)
-            awaitComplete()
+            assertThat(awaitItem()).isEqualTo(SemanticColorsLightDark.default)
+            expectNoEvents()
         }
     }
 
