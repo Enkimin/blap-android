@@ -23,6 +23,16 @@ class KonsistLicenseTest {
          \*/
         """.trimIndent().toRegex()
 
+    // Blap: files written for Blap carry Blap's own copyright line, under the same license.
+    private val blapLicense = """
+        /\*
+         \* Copyright \(c\) 20\d\d((, |-)20\d\d)? Blap
+         \*
+         \* SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial\.
+         \* Please see LICENSE files in the repository root for full details\.
+         \*/
+        """.trimIndent().toRegex()
+
     @Test
     fun `assert that FOSS files have the correct license header`() {
         Konsist
@@ -38,7 +48,7 @@ class KonsistLicenseTest {
                 assertThat(it).isNotEmpty()
             }
             .assertTrue {
-                publicLicense.containsMatchIn(it.text)
+                publicLicense.containsMatchIn(it.text) || blapLicense.containsMatchIn(it.text)
             }
     }
 
@@ -54,7 +64,8 @@ class KonsistLicenseTest {
                     it.name.startsWith("Template ").not()
             }
             .assertTrue {
-                it.text.count("Element Creations Ltd.") == 1
+                // One header, Element's or Blap's, never both
+                it.text.count("Element Creations Ltd.") + blapLicense.findAll(it.text).count() == 1
             }
     }
 }
