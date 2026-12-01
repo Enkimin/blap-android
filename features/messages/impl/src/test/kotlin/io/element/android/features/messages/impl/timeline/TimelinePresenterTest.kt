@@ -113,6 +113,20 @@ class TimelinePresenterTest {
     val warmUpRule = WarmUpRule()
 
     @Test
+    fun `present - Blap's default settings show thread summaries and use the new event renderer`() = runTest {
+        // Nothing set: the flags' own defaults apply
+        val presenter = createTimelinePresenter(featureFlagService = FakeFeatureFlagService())
+        presenter.test {
+            val initialState = awaitItem()
+            assertThat(initialState.displayThreadSummaries).isFalse()
+            assertThat(initialState.useNewTimelineEventRenderer).isFalse()
+            val settledState = expectMostRecentItem()
+            assertThat(settledState.displayThreadSummaries).isTrue()
+            assertThat(settledState.useNewTimelineEventRenderer).isTrue()
+        }
+    }
+
+    @Test
     fun `present - initial state`() = runTest {
         val presenter = createTimelinePresenter()
         presenter.test {
@@ -2014,7 +2028,15 @@ class TimelinePresenterTest {
         sendPollResponseAction: SendPollResponseAction = FakeSendPollResponseAction(),
         sessionPreferencesStore: InMemorySessionPreferencesStore = InMemorySessionPreferencesStore(),
         timelineItemIndexer: TimelineItemIndexer = TimelineItemIndexer(),
-        featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
+        // Blap turns these two on by default, and each one switched on adds a state to the ones
+        // the tests count. The tests are about other things, so they run with both off;
+        // `present - Blap's default settings` covers them being on.
+        featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(
+            initialState = mapOf(
+                FeatureFlags.Threads.key to false,
+                FeatureFlags.NewTimelineEventRenderer.key to false,
+            )
+        ),
         liveLocationShareManager: FakeActiveLiveLocationShareManager = FakeActiveLiveLocationShareManager(),
         markAsFullyRead: MarkAsFullyRead = FakeMarkAsFullyRead { _, _ -> },
         timelineProtectionPresenter: Presenter<TimelineProtectionState> = { aTimelineProtectionState() },

@@ -1343,6 +1343,37 @@ class ActionListPresenterTest {
     }
 
     @Test
+    fun `present - with Blap's default settings a message can be replied to in a thread`() = runTest {
+        val presenter = createActionListPresenter(
+            isDeveloperModeEnabled = false,
+            // Nothing set: the flags' own defaults apply
+            featureFlagService = FakeFeatureFlagService(),
+        )
+        presenter.test {
+            val initialState = awaitItem()
+            val messageEvent = aMessageEvent(
+                isMine = false,
+                isEditable = false,
+                content = TimelineItemTextContent(body = A_MESSAGE, htmlDocument = null, isEdited = false, formattedBody = A_MESSAGE)
+            )
+            initialState.eventSink.invoke(
+                ActionListEvent.ComputeForMessage(
+                    event = messageEvent,
+                    userEventPermissions = aUserEventPermissions(
+                        canRedactOwn = false,
+                        canRedactOther = false,
+                        canSendMessage = true,
+                        canSendReaction = true,
+                        canPinUnpin = true,
+                    )
+                )
+            )
+            val actions = (awaitItem().target as ActionListState.Target.Success).actions
+            assertThat(actions).containsAtLeast(TimelineItemAction.Reply, TimelineItemAction.ReplyInThread).inOrder()
+        }
+    }
+
+    @Test
     fun `present - compute for threaded timeline with threads enabled`() = runTest {
         val presenter = createActionListPresenter(
             isDeveloperModeEnabled = false,
@@ -1595,7 +1626,9 @@ private fun createActionListPresenter(
     isDeveloperModeEnabled: Boolean,
     room: BaseRoom = FakeBaseRoom(),
     timelineMode: Timeline.Mode = Timeline.Mode.Live,
-    featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
+    // Blap turns threads on by default. Most tests here are about the other actions and were
+    // written for threads being off, which is still reachable through Labs.
+    featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(initialState = mapOf(FeatureFlags.Threads.key to false)),
     recentEmojis: GetRecentEmojis = GetRecentEmojis { Result.success(persistentListOf()) },
 ): ActionListPresenter {
     val preferencesStore = InMemoryAppPreferencesStore(isDeveloperModeEnabled = isDeveloperModeEnabled)
