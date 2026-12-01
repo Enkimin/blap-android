@@ -7,7 +7,6 @@
 
 package io.element.android.features.messages.impl.blapsearch
 
-import android.util.Patterns
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -243,7 +242,7 @@ class BlapRoomSearchPresenter(
             timestamp = dateFormatter.format(timestamp, DateFormatterMode.TimeOrDate, useRelative = true),
             isMedia = isMedia,
             thumbnail = thumbnail,
-            hasLink = Patterns.WEB_URL.matcher(body).find(),
+            hasLink = blapHasLink(body),
         )
     }
 }

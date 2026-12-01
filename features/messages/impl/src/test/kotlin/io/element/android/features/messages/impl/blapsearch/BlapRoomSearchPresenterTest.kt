@@ -114,12 +114,27 @@ class BlapRoomSearchPresenterTest {
     fun `the Links tab shows messages with a link, but not pictures captioned with one`() = runTest {
         val search = FakeMessageSearch()
         createPresenter(search = search).test {
-            // No files here: Android's link pattern takes any "name.ext" for an address
-            val results = listOf(text, link, image, captionedImage, video, sticker)
-            openWithQuery(search, "cat", results).eventSink(BlapRoomSearchEvent.SelectTab(BlapRoomSearchTab.Links))
+            openWithQuery(search, "cat").eventSink(BlapRoomSearchEvent.SelectTab(BlapRoomSearchTab.Links))
             val state = awaitState { it.selectedTab == BlapRoomSearchTab.Links }
             assertThat(state.ids()).containsExactly("\$link")
             assertThat(state.results.single().hasLink).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a file or a dotted word is not a link`() = runTest {
+        val search = FakeMessageSearch()
+        val results = listOf(
+            file,
+            aResult("\$dotted", aMessageContent("say hello.world and example.com")),
+            aResult("\$www", aMessageContent("try www.example.org")),
+            link,
+        )
+        createPresenter(search = search).test {
+            openWithQuery(search, "cat", results).eventSink(BlapRoomSearchEvent.SelectTab(BlapRoomSearchTab.Links))
+            val state = awaitState { it.selectedTab == BlapRoomSearchTab.Links }
+            assertThat(state.ids()).containsExactly("\$www", "\$link").inOrder()
             cancelAndIgnoreRemainingEvents()
         }
     }

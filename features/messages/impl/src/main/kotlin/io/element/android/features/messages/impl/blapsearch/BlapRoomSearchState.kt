@@ -51,3 +51,10 @@ sealed interface BlapRoomSearchEvent {
     data class SelectTab(val tab: BlapRoomSearchTab) : BlapRoomSearchEvent
     data object Paginate : BlapRoomSearchEvent
 }
+
+// Same rule as the desktop client's Links tab. Android's own Patterns.WEB_URL takes any
+// "name.ext" for an address, which put every file attachment under Links.
+private val blapLinkRegex = Regex("""\bhttps?://\S+|\bwww\.\S+""", RegexOption.IGNORE_CASE)
+
+/** Whether [body] contains a web link: an http(s) address, or one starting with "www.". */
+internal fun blapHasLink(body: String): Boolean = blapLinkRegex.containsMatchIn(body)
