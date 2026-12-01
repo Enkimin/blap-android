@@ -28,7 +28,7 @@ data class AttachmentsPreviewState(
     val displayFileTooLargeError: Boolean,
     val currentIndex: Int,
     // Blap: send media hidden behind a spoiler scrim
-    val blapSpoiler: Boolean = false,
+    val blapSpoiler: Boolean,
     val eventSink: (AttachmentsPreviewEvent) -> Unit,
 ) {
     val isGallery: Boolean get() = attachments.size > 1

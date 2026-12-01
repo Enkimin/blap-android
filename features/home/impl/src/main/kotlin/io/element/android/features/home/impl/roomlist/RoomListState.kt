@@ -26,7 +26,6 @@ import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
-import kotlinx.collections.immutable.persistentSetOf
 
 data class RoomListState(
     val contextMenu: ContextMenu,
@@ -42,9 +41,9 @@ data class RoomListState(
     val canReportRoom: Boolean,
     // Blap: spaces that are children of another joined space — desktop shows only root
     // spaces in its rail, so these get no rail entry (see element-web SpaceStore.rootSpaces).
-    val blapNestedSpaceIds: ImmutableSet<RoomId> = persistentSetOf(),
+    val blapNestedSpaceIds: ImmutableSet<RoomId>,
     // Blap: user-created groups of the current space (for the room context menu's "Move to group")
-    val blapGroups: ImmutableList<BlapGroup> = persistentListOf(),
+    val blapGroups: ImmutableList<BlapGroup>,
     val eventSink: (RoomListEvent) -> Unit,
 ) {
     val displayFilters = contentState is RoomListContentState.Rooms
@@ -116,13 +115,13 @@ sealed interface RoomListContentState {
 // Blap: state of the in-app update banner at the top of the chat list.
 data class BlapUpdateBannerState(
     val version: String,
-    val downloading: Boolean = false,
-    val failed: Boolean = false,
+    val downloading: Boolean,
+    val failed: Boolean,
     /** Download fraction 0..1 while downloading, null when unknown. */
-    val progress: Float? = null,
-    val sizeBytes: Long? = null,
+    val progress: Float?,
+    val sizeBytes: Long?,
     /** Active network was metered (mobile data) when the update was found. */
-    val metered: Boolean = false,
+    val metered: Boolean,
     /** One line saying what the update is, from the release notes. */
-    val summary: String? = null,
+    val summary: String?,
 )

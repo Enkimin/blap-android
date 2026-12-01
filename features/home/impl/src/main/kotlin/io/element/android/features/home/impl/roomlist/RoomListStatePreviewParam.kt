@@ -31,6 +31,7 @@ import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.push.api.battery.aBatteryOptimizationState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 
 open class RoomListStatePreviewParam : PreviewParameterProvider<RoomListState> {
@@ -78,6 +79,8 @@ internal fun aRoomListState(
     acceptDeclineInviteState = acceptDeclineInviteState,
     hideInvitesAvatars = hideInvitesAvatars,
     canReportRoom = canReportRoom,
+    blapNestedSpaceIds = persistentSetOf(),
+    blapGroups = persistentListOf(),
     eventSink = eventSink,
 )
 

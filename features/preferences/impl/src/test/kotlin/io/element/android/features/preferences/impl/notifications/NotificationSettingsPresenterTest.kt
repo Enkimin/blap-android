@@ -361,7 +361,7 @@ class NotificationSettingsPresenterTest {
 
     @Test
     fun `present - change push server`() = runTest {
-        val provider = FakeConfigurablePushProvider()
+        val provider = FakePushServerConfigurable()
         val presenter = createNotificationSettingsPresenter(
             pushService = FakePushService(availablePushProviders = listOf(provider)),
         )
@@ -387,7 +387,7 @@ class NotificationSettingsPresenterTest {
 
     @Test
     fun `present - a push server that cannot be used leaves the old one in place`() = runTest {
-        val provider = FakeConfigurablePushProvider(setServerUrlResult = { aPushServerFailure() })
+        val provider = FakePushServerConfigurable(setServerUrlResult = { aPushServerFailure() })
         val presenter = createNotificationSettingsPresenter(
             pushService = FakePushService(availablePushProviders = listOf(provider)),
         )

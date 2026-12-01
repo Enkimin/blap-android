@@ -88,6 +88,7 @@ fun anAttachmentsPreviewState(
     mediaOptimizationSelectorState = mediaOptimizationSelectorState,
     displayFileTooLargeError = displayFileTooLargeError,
     currentIndex = currentIndex,
+    blapSpoiler = false,
     eventSink = {}
 )
 
@@ -118,6 +119,7 @@ fun anAttachmentsPreviewGalleryState(
     mediaOptimizationSelectorState = mediaOptimizationSelectorState,
     displayFileTooLargeError = false,
     currentIndex = currentIndex,
+    blapSpoiler = false,
     eventSink = {}
 )
 

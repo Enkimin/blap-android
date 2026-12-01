@@ -9,6 +9,7 @@
 package io.element.android.features.preferences.impl.root
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.res.stringResource
 import io.element.android.features.preferences.impl.R
@@ -37,7 +38,7 @@ data class PreferencesRootState(
     val showLocationSettings: Boolean,
     val snackbarMessage: SnackbarMessage?,
     // Blap: manual "Check for updates" row
-    val blapUpdate: BlapUpdateCheckState = BlapUpdateCheckState.Idle,
+    val blapUpdate: BlapUpdateCheckState,
     val eventSink: (PreferencesRootEvent) -> Unit,
 )
 
@@ -68,6 +69,7 @@ enum class ThemeOption : DropdownOption {
 }
 
 /** Blap: state of the manual update check in Settings. */
+@Immutable
 sealed interface BlapUpdateCheckState {
     data object Idle : BlapUpdateCheckState
     data object Checking : BlapUpdateCheckState

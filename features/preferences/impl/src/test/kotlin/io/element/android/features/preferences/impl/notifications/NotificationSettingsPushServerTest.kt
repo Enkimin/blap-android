@@ -39,7 +39,7 @@ class NotificationSettingsPushServerTest {
 }
 
 /** A push provider with a server the user can choose, recording what it was asked to switch to. */
-class FakeConfigurablePushProvider(
+class FakePushServerConfigurable(
     override val defaultServerUrl: String = "https://default.example.org",
     private val setServerUrlResult: (String?) -> Result<Unit> = { Result.success(Unit) },
     delegate: PushProvider = FakePushProvider(),

@@ -12,7 +12,6 @@ import android.net.ConnectivityManager
 import android.os.Build
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.Inject
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.di.annotations.ApplicationContext
@@ -62,7 +61,6 @@ fun interface BlapUpdateChecker {
 }
 
 @ContributesBinding(AppScope::class)
-@Inject
 class DefaultBlapUpdateChecker(
     @ApplicationContext private val context: Context,
     private val okHttpClient: OkHttpClient,

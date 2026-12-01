@@ -12,7 +12,6 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.Inject
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.di.annotations.ApplicationContext
 import kotlinx.coroutines.withContext
@@ -33,7 +32,6 @@ fun interface BlapUpdateInstaller {
 }
 
 @ContributesBinding(AppScope::class)
-@Inject
 class DefaultBlapUpdateInstaller(
     @ApplicationContext private val context: Context,
     private val okHttpClient: OkHttpClient,
