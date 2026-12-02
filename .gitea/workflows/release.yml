@@ -1,0 +1,50 @@
+# Build, sign and publish Blap for Android when a version tag is pushed.
+#
+# Runs on Blap's own build machine (label `blap-builder`), directly on the host as the
+# `blap-ci` account, which holds the signing key. Nothing here uses third-party actions.
+#
+#   git tag -a v1.2.6-dev.1 -F notes.md && git push origin v1.2.6-dev.1
+#
+# The tag's message becomes the release notes. A tag with a pre-release part (-dev.N) is
+# published as a prerelease for the dev update channel; any other tag is a full release.
+# Versions.kt must already say the same version as the tag.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  release:
+    runs-on: blap-builder
+    timeout-minutes: 120
+    env:
+      # Gitea's LAN address: the public one is slow for clones and uploads from inside.
+      FORGE_GIT: http://10.0.50.15:8086
+      FORGE_API: http://10.0.50.15:8086/api/v1
+    steps:
+      - name: Check out the tag
+        run: |
+          rm -rf src
+          git clone --quiet --depth 1 --branch "$GITHUB_REF_NAME" "$FORGE_GIT/$GITHUB_REPOSITORY.git" src
+          git -C src log --oneline -1
+
+      - name: Unit tests
+        working-directory: src
+        # mediaupload's tests need sample files kept in Git LFS, which this checkout does not fetch.
+        run: ./gradlew --no-daemon --continue testDebugUnitTest :app:testFdroidDebugUnitTest -x :libraries:mediaupload:impl:testDebugUnitTest
+
+      - name: Build the release APK
+        working-directory: src
+        run: ./gradlew --no-daemon assembleFdroidRelease
+
+      - name: Sign with Blap's key
+        working-directory: src
+        run: tools/release/blap-sign.sh app/build/outputs/apk/fdroid/release/app-fdroid-universal-release.apk "$PWD/blap-signed.apk"
+
+      - name: Publish on git.utn.lol, then GitHub
+        working-directory: src
+        env:
+          FORGE_TOKEN: ${{ secrets.BLAP_FORGE_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.BLAP_GITHUB_TOKEN }}
+        run: tools/release/publish.sh "$GITHUB_REF_NAME" "$PWD/blap-signed.apk"
