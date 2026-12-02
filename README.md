@@ -130,9 +130,8 @@ bits.
 ## Source and mirrors
 
 Downloads and issues live on GitHub at
-[Enkimin/blap-android](https://github.com/Enkimin/blap-android). Development happens on
-[git.utn.lol/enki/blap-android](https://git.utn.lol/enki/blap-android), and the GitHub repo
-mirrors it.
+[Enkimin/blap-android](https://github.com/Enkimin/blap-android). The project's home page is
+[blap.utn.lol](https://blap.utn.lol).
 
 ## Related repos
 

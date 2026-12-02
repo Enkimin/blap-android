@@ -13,14 +13,18 @@ object BuildTimeConfig {
     const val APPLICATION_NAME = "Blap"
 
     val METADATA_HOST_REVERSED: String? = "lol.utn.blap"
-    // Blap: keep the OAuth client_uri equal to URL_WEBSITE (no path suffix), as registered so far
+    // Blap: the OAuth client_uri is URL_WEBSITE with no path suffix.
     val OAUTH_CLIENT_URL_PATH: String? = null
-    val URL_WEBSITE: String? = "https://git.utn.lol/enki/blap"
-    val URL_LOGO: String? = "https://git.utn.lol/enki/blap/raw/branch/main/apps/desktop/build/icon.png"
-    val URL_COPYRIGHT: String? = "https://git.utn.lol/enki/blap/src/branch/main/LICENSE-AGPL-3.0"
-    val URL_ACCEPTABLE_USE: String? = "https://git.utn.lol/enki/blap"
-    val URL_PRIVACY: String? = "https://git.utn.lol/enki/blap"
-    val URL_POLICY: String? = null
+    // Blap: URL_WEBSITE, URL_LOGO, URL_ACCEPTABLE_USE and URL_POLICY are sent to the homeserver's
+    // authentication service when registering as an OAuth client. It refuses the registration
+    // unless all four are https URLs on one host, and that host reversed is the start of
+    // METADATA_HOST_REVERSED (the sign-in redirect scheme). Change them only as a set.
+    val URL_WEBSITE: String? = "https://blap.utn.lol"
+    val URL_LOGO: String? = "https://blap.utn.lol/icon.png"
+    val URL_COPYRIGHT: String? = "https://github.com/Enkimin/blap/blob/main/LICENSE-AGPL-3.0"
+    val URL_ACCEPTABLE_USE: String? = "https://blap.utn.lol/terms.html"
+    val URL_PRIVACY: String? = "https://blap.utn.lol/privacy.html"
+    val URL_POLICY: String? = "https://blap.utn.lol/privacy.html"
     val SERVICES_MAPTILER_BASE_URL: String? = null
     val SERVICES_MAPTILER_APIKEY: String? = null
     val SERVICES_MAPTILER_LIGHT_MAPID: String? = null
