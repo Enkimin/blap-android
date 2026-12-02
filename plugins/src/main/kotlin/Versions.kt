@@ -37,7 +37,7 @@ import org.gradle.jvm.toolchain.JavaLanguageVersion
  */
 private const val versionMajor = 1
 private const val versionMinor = 2
-private const val versionPatch = 4
+private const val versionPatch = 5
 
 /**
  * Blap: 0 for a full release. For a dev build cut from the dev branch, its number (1..98):
