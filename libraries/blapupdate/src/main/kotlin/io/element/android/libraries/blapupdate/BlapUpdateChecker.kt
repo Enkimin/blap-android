@@ -66,14 +66,17 @@ class DefaultBlapUpdateChecker(
     private val okHttpClient: OkHttpClient,
     private val buildMeta: BuildMeta,
     private val coroutineDispatchers: CoroutineDispatchers,
+    private val channelStore: BlapUpdateChannelStore,
 ) : BlapUpdateChecker {
     private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun check(): BlapUpdateInfo? = withContext(coroutineDispatchers.io) {
-        val release = fetchLatestRelease() ?: return@withContext null
-        val remoteVersion = release.tagName.removePrefix("v")
+        val channel = channelStore.channel.value
+        val releases = fetchReleases(channel) ?: return@withContext null
         val localVersion = buildMeta.versionName.substringBefore(" ")
-        if (!isNewer(remote = remoteVersion, local = localVersion)) return@withContext null
+        val remoteVersion = blapVersionToOffer(releases.map { it.tagName.removePrefix("v") }, localVersion, channel)
+            ?: return@withContext null
+        val release = releases.first { it.tagName.removePrefix("v") == remoteVersion }
         // Prefer the APK matching the device's primary ABI, fall back to universal.
         val abi = Build.SUPPORTED_ABIS.firstOrNull().orEmpty()
         val asset = release.assets.firstOrNull { abi.isNotEmpty() && it.name.contains(abi) }
@@ -93,33 +96,26 @@ class DefaultBlapUpdateChecker(
         return runCatching { cm.isActiveNetworkMetered }.getOrDefault(false)
     }
 
-    private fun fetchLatestRelease(): GiteaRelease? {
+    /**
+     * The releases [channel] chooses from, or null when the forge can't be reached. Stable
+     * asks for the one "latest" release; dev reads the list of recent ones, drafts left out.
+     */
+    private fun fetchReleases(channel: BlapUpdateChannel): List<GiteaRelease>? {
         return runCatching {
-            val request = Request.Builder().url(BlapUpdateConfig.LATEST_RELEASE_URL).build()
-            okHttpClient.newCall(request).execute().use { response ->
+            val dev = channel == BlapUpdateChannel.Dev
+            val url = if (dev) BlapUpdateConfig.RECENT_RELEASES_URL else BlapUpdateConfig.LATEST_RELEASE_URL
+            okHttpClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
                 if (!response.isSuccessful) return null
-                json.decodeFromString<GiteaRelease>(response.body?.string().orEmpty())
+                val body = response.body?.string().orEmpty()
+                if (dev) {
+                    json.decodeFromString<List<GiteaRelease>>(body).filterNot { it.draft }
+                } else {
+                    listOf(json.decodeFromString<GiteaRelease>(body))
+                }
             }
         }
             .onFailure { Timber.w("Update check failed: ${it.message}") }
             .getOrNull()
-    }
-
-    /**
-     * Numeric semver compare with pre-release awareness: "1.0.8" is newer than
-     * "1.0.8-devtest", so a beta install offers the matching full release.
-     * Malformed versions are never treated as newer.
-     */
-    private fun isNewer(remote: String, local: String): Boolean {
-        val remoteParts = remote.substringBefore("-").split(".").map { it.toIntOrNull() ?: return false }
-        val localParts = local.substringBefore("-").split(".").map { it.toIntOrNull() ?: return false }
-        for (i in 0 until maxOf(remoteParts.size, localParts.size)) {
-            val r = remoteParts.getOrElse(i) { 0 }
-            val l = localParts.getOrElse(i) { 0 }
-            if (r != l) return r > l
-        }
-        // Same numbers: a full release is newer than a pre-release build.
-        return local.contains("-") && !remote.contains("-")
     }
 }
 
@@ -128,6 +124,7 @@ internal data class GiteaRelease(
     @SerialName("tag_name") val tagName: String,
     @SerialName("assets") val assets: List<GiteaAsset> = emptyList(),
     @SerialName("body") val body: String? = null,
+    @SerialName("draft") val draft: Boolean = false,
 )
 
 @Serializable

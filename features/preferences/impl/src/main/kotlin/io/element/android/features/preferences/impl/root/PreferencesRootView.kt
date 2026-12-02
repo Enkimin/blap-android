@@ -294,6 +294,14 @@ private fun ColumnScope.GeneralSection(
         onClick = onOpenAbout,
     )
     BlapUpdateRow(state = state.blapUpdate, eventSink = state.eventSink)
+    // Blap: which releases the row above (and the chat-list banner) offer
+    ListItem(
+        content = { Text("Get dev builds") },
+        supportingContent = { Text("Test builds as they are made, before they are released. Expect rough edges.") },
+        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Labs())),
+        trailingContent = ListItemContent.Switch(checked = state.blapDevUpdates),
+        onClick = { state.eventSink(PreferencesRootEvent.BlapSetDevUpdates(!state.blapDevUpdates)) },
+    )
     // Put developer settings at the end, so nothing bad happens if the user clicks 8 times to enable the entry
     AnimatedVisibility(
         visible = state.showDeveloperSettings,

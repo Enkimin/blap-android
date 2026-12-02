@@ -18,6 +18,8 @@ import io.element.android.features.location.test.FakeLocationService
 import io.element.android.features.preferences.impl.account.aPreferencesAccountState
 import io.element.android.features.preferences.impl.userstatus.aUserStatusState
 import io.element.android.features.preferences.impl.utils.ShowDeveloperSettingsProvider
+import io.element.android.libraries.blapupdate.BlapUpdateChannel
+import io.element.android.libraries.blapupdate.BlapUpdateChannelStore
 import io.element.android.libraries.blapupdate.BlapUpdateChecker
 import io.element.android.libraries.blapupdate.BlapUpdateInstaller
 import io.element.android.libraries.core.meta.BuildType
@@ -370,6 +372,28 @@ class PreferencesRootPresenterTest {
         }
     }
 
+    @Test
+    fun `present - the dev update channel can be turned on and off, and is remembered`() = runTest {
+        val store = FakeBlapUpdateChannelStore()
+        createPreferencesRootPresenter(blapUpdateChannelStore = store).test {
+            val loadedState = awaitFirstItem()
+            assertThat(loadedState.blapDevUpdates).isFalse()
+            loadedState.eventSink(PreferencesRootEvent.BlapSetDevUpdates(true))
+            assertThat(awaitItem().blapDevUpdates).isTrue()
+            assertThat(store.channel.value).isEqualTo(BlapUpdateChannel.Dev)
+            loadedState.eventSink(PreferencesRootEvent.BlapSetDevUpdates(false))
+            assertThat(awaitItem().blapDevUpdates).isFalse()
+            assertThat(store.channel.value).isEqualTo(BlapUpdateChannel.Stable)
+        }
+    }
+
+    @Test
+    fun `present - a stored dev update channel is shown`() = runTest {
+        createPreferencesRootPresenter(blapUpdateChannelStore = FakeBlapUpdateChannelStore(BlapUpdateChannel.Dev)).test {
+            assertThat(awaitFirstItem().blapDevUpdates).isTrue()
+        }
+    }
+
     private suspend fun <T> ReceiveTurbine<T>.awaitFirstItem(): T {
         skipItems(1)
         return awaitItem()
@@ -382,6 +406,7 @@ class PreferencesRootPresenterTest {
         sessionStore: SessionStore = InMemorySessionStore(),
         blapUpdateChecker: BlapUpdateChecker = BlapUpdateChecker { null },
         blapUpdateInstaller: BlapUpdateInstaller = BlapUpdateInstaller { _, _ -> Result.success(Unit) },
+        blapUpdateChannelStore: BlapUpdateChannelStore = FakeBlapUpdateChannelStore(),
         appPreferencesStore: AppPreferencesStore = InMemoryAppPreferencesStore(),
         locationService: LocationService = FakeLocationService(isServiceAvailable = true),
         matrixClientProvider: MatrixClientProvider = FakeMatrixClientProvider(),
@@ -399,6 +424,7 @@ class PreferencesRootPresenterTest {
         userStatusPresenter = { aUserStatusState() },
         blapUpdateChecker = blapUpdateChecker,
         blapUpdateInstaller = blapUpdateInstaller,
+        blapUpdateChannelStore = blapUpdateChannelStore,
         preferencesAccountPresenter = { aPreferencesAccountState() },
         sessionCoroutineScope = this,
     )

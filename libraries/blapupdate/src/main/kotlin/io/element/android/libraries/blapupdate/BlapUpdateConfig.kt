@@ -14,4 +14,11 @@ object BlapUpdateConfig {
      * Gitea: tag_name, body, and assets with name / browser_download_url / size.
      */
     const val LATEST_RELEASE_URL: String = "https://api.github.com/repos/Enkimin/blap-android/releases/latest"
+
+    /**
+     * The recent releases, pre-releases included: what the dev update channel chooses from.
+     * "latest" above never answers with a pre-release, which is what keeps dev builds away
+     * from the stable channel.
+     */
+    const val RECENT_RELEASES_URL: String = "https://api.github.com/repos/Enkimin/blap-android/releases?per_page=30"
 }

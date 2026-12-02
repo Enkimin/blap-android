@@ -16,4 +16,7 @@ sealed interface PreferencesRootEvent {
     // Blap: manual update check / install from Settings
     data object BlapCheckForUpdate : PreferencesRootEvent
     data object BlapInstallUpdate : PreferencesRootEvent
+
+    // Blap: follow the dev update channel (true) or full releases only (false)
+    data class BlapSetDevUpdates(val enabled: Boolean) : PreferencesRootEvent
 }

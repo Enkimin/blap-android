@@ -97,7 +97,17 @@ Allow "install unknown apps" for Obtainium, your browser, or your file manager w
 asks. Blap asks for the same permission the first time it installs an update for you. Then tap
 the battery-optimization banner in the app so notifications keep arriving in the background.
 
-Pre-release (`-devtest`) builds update to the matching full release like any other version.
+### Help test Blap
+
+Want changes as they land, and to help catch bugs before a release? Turn on
+**Settings → Get dev builds**. Blap then offers the test builds made between releases (versions
+like `1.2.5-dev.2`) through its own update prompt, and you can turn it off again at any time.
+
+- Dev builds can have rough edges. If something breaks, please
+  [open an issue](https://github.com/Enkimin/blap-android/issues) and say which build you are on.
+- If Obtainium updates Blap for you, tick **Include prereleases** for Blap there instead.
+- Zapstore only carries full releases.
+- The desktop app has the same choice under Settings → Help & About.
 
 ## How Blap is built
 

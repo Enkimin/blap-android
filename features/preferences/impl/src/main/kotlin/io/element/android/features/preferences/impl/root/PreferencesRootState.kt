@@ -39,6 +39,8 @@ data class PreferencesRootState(
     val snackbarMessage: SnackbarMessage?,
     // Blap: manual "Check for updates" row
     val blapUpdate: BlapUpdateCheckState,
+    // Blap: true when the app follows the dev update channel (test builds as well as releases)
+    val blapDevUpdates: Boolean,
     val eventSink: (PreferencesRootEvent) -> Unit,
 )
 

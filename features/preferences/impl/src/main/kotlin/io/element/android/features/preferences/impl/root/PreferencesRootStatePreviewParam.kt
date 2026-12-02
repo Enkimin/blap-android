@@ -100,6 +100,7 @@ fun aPreferencesRootState(
     userStatusState: UserStatusState? = aUserStatusState(),
     snackbarMessage: SnackbarMessage? = null,
     blapUpdate: BlapUpdateCheckState = BlapUpdateCheckState.Idle,
+    blapDevUpdates: Boolean = false,
     eventSink: (PreferencesRootEvent) -> Unit = {},
 ) = PreferencesRootState(
     myUser = myUser,
@@ -117,5 +118,6 @@ fun aPreferencesRootState(
     userStatusState = userStatusState,
     snackbarMessage = snackbarMessage,
     blapUpdate = blapUpdate,
+    blapDevUpdates = blapDevUpdates,
     eventSink = eventSink,
 )

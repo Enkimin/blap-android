@@ -39,6 +39,13 @@ private const val versionMajor = 1
 private const val versionMinor = 2
 private const val versionPatch = 4
 
+/**
+ * Blap: 0 for a full release. For a dev build cut from the dev branch, its number (1..98):
+ * the version name becomes e.g. "1.2.5-dev.2", which only apps set to the dev update
+ * channel are offered. Set the three numbers above to the release being worked TOWARDS.
+ */
+private const val versionDev = 0
+
 // Dev-test suffix for pre-release sideload builds; set to "" for real releases.
 private const val versionSuffix = ""
 
@@ -49,9 +56,18 @@ object Versions {
      * AAB will have a ABI code of 0.
      * NOTE: this is a one-time DOWNGRADE from the upstream CalVer codes (2026xxxxx) —
      * installs from before 1.0.4 must be uninstalled once; sideloads update in place after.
+     *
+     * Blap: the last two digits number the dev builds of a version (01..98) and are 99 for
+     * its full release, so every dev build installs over the previous release and the
+     * previous dev build, and the full release installs over all of them. With the ABI
+     * digit appended, 1.2.5-dev.1 is 10205010 and 1.2.5 is 10205990. Codes before this
+     * scheme were six digits (1.2.4 = 102040), so everything installs over those too.
+     * One-way: going back to shorter codes would read as a downgrade.
      */
-    const val VERSION_CODE = versionMajor * 10_000 + versionMinor * 100 + versionPatch
-    val VERSION_NAME = "$versionMajor.$versionMinor.$versionPatch$versionSuffix"
+    val VERSION_CODE =
+        (versionMajor * 10_000 + versionMinor * 100 + versionPatch) * 100 + (if (versionDev > 0) versionDev else 99)
+    val VERSION_NAME =
+        "$versionMajor.$versionMinor.$versionPatch" + (if (versionDev > 0) "-dev.$versionDev" else "") + versionSuffix
 
     /**
      * Compile SDK version. Must be updated when a new Android version is released.

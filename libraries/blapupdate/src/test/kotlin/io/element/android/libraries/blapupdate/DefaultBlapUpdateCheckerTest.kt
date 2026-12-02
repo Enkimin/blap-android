@@ -144,6 +144,33 @@ class DefaultBlapUpdateCheckerTest {
         assertThat(createChecker(installed = "1.2.0", release = aRelease(tag = "v1.2.1"), networkFails = true).check()).isNull()
     }
 
+    @Test
+    fun `the dev channel reads the release list and offers the newest dev build`() = runTest {
+        val list = "[${aRelease(tag = "v1.2.4")},${aRelease(tag = "v1.2.5-dev.2")},${aRelease(tag = "v1.2.5-dev.1")}]"
+        val result = createChecker(installed = "1.2.4", release = list, channel = BlapUpdateChannel.Dev).check()
+        assertThat(result?.version).isEqualTo("1.2.5-dev.2")
+        assertThat(requestedUrls).containsExactly(BlapUpdateConfig.RECENT_RELEASES_URL)
+    }
+
+    @Test
+    fun `the dev channel does not offer a dev build the full release with the same numbers`() = runTest {
+        val list = "[${aRelease(tag = "v1.2.5")},${aRelease(tag = "v1.2.5-dev.2")}]"
+        assertThat(createChecker(installed = "1.2.5-dev.2", release = list, channel = BlapUpdateChannel.Dev).check()).isNull()
+        assertThat(createChecker(installed = "1.2.4", release = list, channel = BlapUpdateChannel.Dev).check()?.version).isEqualTo("1.2.5")
+    }
+
+    @Test
+    fun `the dev channel ignores a draft`() = runTest {
+        val draft = aRelease(tag = "v1.2.5-dev.1").replace("\"draft\":false", "\"draft\":true")
+        val list = "[$draft,${aRelease(tag = "v1.2.4")}]"
+        assertThat(createChecker(installed = "1.2.4", release = list, channel = BlapUpdateChannel.Dev).check()).isNull()
+    }
+
+    @Test
+    fun `the stable channel never offers a pre-release, even one the forge calls latest`() = runTest {
+        assertThat(createChecker(installed = "1.2.4", release = aRelease(tag = "v1.2.5-dev.1")).check()).isNull()
+    }
+
     private fun useNetwork(type: Int) {
         val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         shadowOf(connectivityManager).setActiveNetworkInfo(connectivityManager.getNetworkInfo(type))
@@ -163,6 +190,7 @@ class DefaultBlapUpdateCheckerTest {
         release: String,
         code: Int = 200,
         networkFails: Boolean = false,
+        channel: BlapUpdateChannel = BlapUpdateChannel.Stable,
     ): DefaultBlapUpdateChecker {
         ReflectionHelpers.setStaticField(Build::class.java, "SUPPORTED_ABIS", arrayOf("arm64-v8a", "armeabi-v7a"))
         val interceptor = Interceptor { chain ->
@@ -181,6 +209,7 @@ class DefaultBlapUpdateCheckerTest {
             okHttpClient = OkHttpClient.Builder().addInterceptor(interceptor).build(),
             buildMeta = aBuildMeta(versionName = installed),
             coroutineDispatchers = testCoroutineDispatchers(),
+            channelStore = FakeBlapUpdateChannelStore(channel),
         )
     }
 }

@@ -26,6 +26,8 @@ import io.element.android.features.preferences.impl.account.PreferencesAccountSt
 import io.element.android.features.preferences.impl.userstatus.UserStatusState
 import io.element.android.features.preferences.impl.utils.ShowDeveloperSettingsProvider
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.blapupdate.BlapUpdateChannel
+import io.element.android.libraries.blapupdate.BlapUpdateChannelStore
 import io.element.android.libraries.blapupdate.BlapUpdateChecker
 import io.element.android.libraries.blapupdate.BlapUpdateInstaller
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
@@ -71,6 +73,7 @@ class PreferencesRootPresenter(
     private val userStatusPresenter: Presenter<UserStatusState>,
     private val blapUpdateChecker: BlapUpdateChecker,
     private val blapUpdateInstaller: BlapUpdateInstaller,
+    private val blapUpdateChannelStore: BlapUpdateChannelStore,
     private val preferencesAccountPresenter: Presenter<PreferencesAccountState>,
     @SessionCoroutineScope
     private val sessionCoroutineScope: CoroutineScope,
@@ -144,6 +147,7 @@ class PreferencesRootPresenter(
         // Blap: manual update check. The chat-list banner only appears on (re)check
         // timers; this row lets the user ask right now and install from here.
         var blapUpdate by remember { mutableStateOf<BlapUpdateCheckState>(BlapUpdateCheckState.Idle) }
+        val blapUpdateChannel by blapUpdateChannelStore.channel.collectAsState()
         val isLocationServiceAvailable by remember { locationService.isServiceAvailable() }.collectAsState()
 
         fun handleEvent(event: PreferencesRootEvent) {
@@ -169,6 +173,11 @@ class PreferencesRootPresenter(
                         val info = blapUpdateChecker.check()
                         blapUpdate = if (info == null) BlapUpdateCheckState.NoUpdate else BlapUpdateCheckState.Available(info)
                     }
+                }
+                is PreferencesRootEvent.BlapSetDevUpdates -> {
+                    blapUpdateChannelStore.set(if (event.enabled) BlapUpdateChannel.Dev else BlapUpdateChannel.Stable)
+                    // What was found on the other channel no longer applies; the row goes back to "Check for updates".
+                    if (blapUpdate !is BlapUpdateCheckState.Downloading) blapUpdate = BlapUpdateCheckState.Idle
                 }
                 PreferencesRootEvent.BlapInstallUpdate -> {
                     val info = when (val current = blapUpdate) {
@@ -203,6 +212,7 @@ class PreferencesRootPresenter(
             showLocationSettings = isLocationServiceAvailable,
             snackbarMessage = snackbarMessage,
             blapUpdate = blapUpdate,
+            blapDevUpdates = blapUpdateChannel == BlapUpdateChannel.Dev,
             eventSink = ::handleEvent,
         )
     }
