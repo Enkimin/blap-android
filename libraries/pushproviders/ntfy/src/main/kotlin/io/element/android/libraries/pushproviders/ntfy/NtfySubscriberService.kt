@@ -18,6 +18,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.Base64
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -81,7 +82,7 @@ class NtfySubscriberService : Service() {
 
     // Fired when the default network (re)appears, so the connect loop skips whatever is
     // left of its backoff delay — a Doze exit or wifi↔cellular switch otherwise leaves
-    // push dead for up to MAX_BACKOFF_MS.
+    // push dead for up to the maximum backoff (5 minutes).
     private val reconnectKick = Channel<Unit>(Channel.CONFLATED)
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
@@ -119,6 +120,8 @@ class NtfySubscriberService : Service() {
         startAsForeground()
         if (connectionJob?.isActive == true) {
             // Topic set or server may have changed: drop the socket, the loop reconnects.
+            // The kick makes that reconnect immediate: this close is ours, not a server problem.
+            reconnectKick.trySend(Unit)
             currentWebSocket?.close(NORMAL_CLOSURE, "refresh")
         } else {
             connectionJob = serviceScope?.launch { connectLoop() }
@@ -136,7 +139,7 @@ class NtfySubscriberService : Service() {
     }
 
     private suspend fun connectLoop() {
-        var backoffMs = INITIAL_BACKOFF_MS
+        val backoff = NtfyReconnectBackoff()
         while (serviceScope?.isActive == true) {
             val topics = ntfyStore.getAllTopics()
             if (topics.isEmpty()) {
@@ -153,58 +156,81 @@ class NtfySubscriberService : Service() {
                 if (lastSeen > 0) append("?since=$lastSeen")
             }
             Timber.tag(loggerTag.value).d("Connecting to ntfy (${topics.size} topics)")
-            val hadMessages = runWebSocket(url)
+            val connection = runWebSocket(url)
             updateNotification("Reconnecting…")
-            backoffMs = if (hadMessages) INITIAL_BACKOFF_MS else (backoffMs * 2).coerceAtMost(MAX_BACKOFF_MS)
+            // The delay only starts over once a connection proved healthy. A server that
+            // accepts the socket and drops it right away keeps backing off, instead of
+            // being hit every few seconds forever.
+            val backoffMs = backoff.nextDelayMs(
+                openDurationMs = connection.openDurationMs,
+                receivedData = connection.receivedData,
+            )
+            Timber.tag(loggerTag.value).d("Reconnecting in $backoffMs ms")
             // A network-available kick cuts the wait short so Doze exits reconnect instantly.
             withTimeoutOrNull(backoffMs) { reconnectKick.receive() }
         }
     }
 
-    /** Connects and suspends until the socket dies. Returns true if the connection opened. */
-    private suspend fun runWebSocket(url: String): Boolean = suspendCancellableCoroutine { continuation ->
-        var opened = false
+    /** How a connection went: [openDurationMs] is null when the socket never opened. */
+    private data class NtfyConnection(val openDurationMs: Long?, val receivedData: Boolean)
+
+    /** Connects and suspends until the socket dies. */
+    private suspend fun runWebSocket(url: String): NtfyConnection = suspendCancellableCoroutine { continuation ->
+        var openedAtMs: Long? = null
+        var receivedData = false
+        fun finish() {
+            if (!continuation.isActive) return
+            val openDurationMs = openedAtMs?.let { SystemClock.elapsedRealtime() - it }
+            continuation.resume(NtfyConnection(openDurationMs = openDurationMs, receivedData = receivedData))
+        }
         val request = Request.Builder().url(url).build()
         val webSocket = okHttpClient.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                opened = true
+                openedAtMs = SystemClock.elapsedRealtime()
                 Timber.tag(loggerTag.value).d("Connected")
                 updateNotification("Connected to ${ntfyStore.getServerUrl().removePrefix("https://").removePrefix("http://")}")
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                onFrame(text)
+                // ntfy greets every new socket with an "open" frame and replays the last message
+                // (since= is inclusive), so neither says anything about the connection's health.
+                if (onFrame(text)) receivedData = true
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 Timber.tag(loggerTag.value).d("Connection failed: ${t.message}")
-                if (continuation.isActive) continuation.resume(opened)
+                finish()
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 Timber.tag(loggerTag.value).d("Connection closed: $code $reason")
-                if (continuation.isActive) continuation.resume(opened)
+                finish()
             }
         })
         currentWebSocket = webSocket
         continuation.invokeOnCancellation { webSocket.cancel() }
     }
 
-    private fun onFrame(text: String) {
-        val frame = runCatching { json.decodeFromString<NtfyFrame>(text) }.getOrNull() ?: return
-        if (frame.event != "message" || frame.topic == null || frame.message == null) return
+    /**
+     * Handles one frame. Returns true when it shows that the connection is live: a keepalive,
+     * or a message that was not a replay.
+     */
+    private fun onFrame(text: String): Boolean {
+        val frame = runCatching { json.decodeFromString<NtfyFrame>(text) }.getOrNull() ?: return false
+        if (frame.event == "keepalive") return true
+        if (frame.event != "message" || frame.topic == null || frame.message == null) return false
         if (frame.time > 0) ntfyStore.setLastSeenMessageTime(frame.time)
         // ntfy's since= filter is INCLUSIVE with whole-second resolution, so every reconnect
         // replays at least the last delivered message (and we reconnect on every app open and
         // network change). Deduplicate by ntfy message id instead of risking a gap with since+1.
         if (frame.id != null && !ntfyStore.markMessageSeen(frame.id)) {
             Timber.tag(loggerTag.value).d("Skipping replayed message")
-            return
+            return false
         }
         val clientSecret = frame.topic.split(",").firstNotNullOfOrNull { ntfyStore.getClientSecretForTopic(it) }
         if (clientSecret == null) {
             Timber.tag(loggerTag.value).w("Message for unknown topic")
-            return
+            return true
         }
         // ntfy delivers UnifiedPush payloads base64-encoded over the JSON/websocket API
         // (they are binary POST bodies to the topic). Without decoding, every push fails
@@ -212,7 +238,7 @@ class NtfySubscriberService : Service() {
         val payload = if (frame.encoding == "base64") {
             runCatching { Base64.decode(frame.message, Base64.DEFAULT) }.getOrNull() ?: run {
                 Timber.tag(loggerTag.value).w("Failed to base64-decode push payload")
-                return
+                return true
             }
         } else {
             frame.message.toByteArray()
@@ -237,6 +263,7 @@ class NtfySubscriberService : Service() {
                 }
             }
         }
+        return true
     }
 
     private fun buildNotification(contentText: String): Notification {
@@ -279,8 +306,6 @@ class NtfySubscriberService : Service() {
         private const val CHANNEL_ID = "blap_push_connection"
         private const val NOTIFICATION_ID = 5150
         private const val NORMAL_CLOSURE = 1000
-        private const val INITIAL_BACKOFF_MS = 5_000L
-        private const val MAX_BACKOFF_MS = 300_000L
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, NtfySubscriberService::class.java))
