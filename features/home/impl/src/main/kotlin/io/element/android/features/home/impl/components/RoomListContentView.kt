@@ -8,6 +8,7 @@
 
 package io.element.android.features.home.impl.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
@@ -35,10 +36,13 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -64,7 +68,9 @@ import io.element.android.features.home.impl.roomlist.RoomListContentState
 import io.element.android.features.home.impl.roomlist.RoomListContentStatePreviewParam
 import io.element.android.features.home.impl.roomlist.RoomListEvent
 import io.element.android.features.home.impl.roomlist.SecurityBannerState
+import io.element.android.features.home.impl.roomlist.blapDraggableRoomSections
 import io.element.android.features.home.impl.roomlist.buildBlapSections
+import io.element.android.features.home.impl.roomlist.moveBlapRoom
 import io.element.android.features.home.impl.roomlist.toRoomListBanner
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
 import io.element.android.features.home.impl.spacefilters.anUnselectedSpaceFiltersState
@@ -72,17 +78,19 @@ import io.element.android.libraries.designsystem.components.dialogs.TextFieldDia
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Button
+import io.element.android.libraries.designsystem.theme.components.ButtonSize
 import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.IconSource
 import io.element.android.libraries.designsystem.theme.components.Text
-import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.utils.OnVisibleRangeChangeEffect
 import io.element.android.libraries.fullscreenintent.api.FullScreenIntentPermissionsEvent
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.push.api.battery.BatteryOptimizationEvent
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -270,11 +278,18 @@ private fun RoomsViewList(
     // Blap: Discord-style sections. Invites/knocks render on top, ungrouped; then
     // Text / Voice / DM sections (desktop order, Home included) with collapsible
     // headers and inline voice members.
+    // Blap: arrange mode keeps its own copy of the order. A drag writes it right away, so the
+    // list is already reordered on the next frame (the reorderable library expects that; going
+    // through the presenter and back was a frame late and made the dragged row snap back).
+    // It is null until the first move and dropped when the mode ends, and room list updates
+    // coming from the presenter during a drag do not touch it.
+    var blapArrangedOrder by remember(state.blapReorderMode) { mutableStateOf<List<RoomId>?>(null) }
+    val blapManualOrder = blapArrangedOrder.takeIf { state.blapReorderMode } ?: state.blapManualOrder
     val (blapSpecial, blapSections) = remember(
         state.summaries,
         state.blapVoiceRoomIds,
         state.blapCollapsedSections,
-        state.blapManualOrder,
+        blapManualOrder,
         state.blapDmStarredOnly,
         state.blapInSpace,
         state.blapGroups,
@@ -285,7 +300,7 @@ private fun RoomsViewList(
             state.summaries,
             state.blapVoiceRoomIds,
             state.blapCollapsedSections,
-            state.blapManualOrder,
+            blapManualOrder,
             state.blapDmStarredOnly,
             state.blapInSpace,
             state.blapGroups,
@@ -322,180 +337,197 @@ private fun RoomsViewList(
             onDismissRequest = { blapRenameGroup = null },
         )
     }
-    // Blap: long-press-drag manual reordering, constrained to within a section.
-    val blapSectionByRoom = remember(blapSections) {
-        blapSections.flatMap { entry -> entry.rooms.map { it.roomId.value to entry.section } }.toMap()
-    }
-    val blapFlatRoomIds = remember(blapSections) { blapSections.flatMap { entry -> entry.rooms.map { it.roomId.value } } }
+    // Blap: drag-to-arrange. A room moves within its own section (built-in or user group);
+    // dragging it over another section changes nothing, it settles back where it was.
+    val blapDraggableSections = remember(blapSections) { blapDraggableRoomSections(blapSections) }
+    val blapFlatRoomIds = remember(blapSections) { blapSections.flatMap { entry -> entry.rooms.map { it.roomId } } }
     val blapReorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
-        val fromKey = from.key as? String ?: return@rememberReorderableLazyListState
-        val toKey = to.key as? String ?: return@rememberReorderableLazyListState
-        val fromSection = blapSectionByRoom[fromKey] ?: return@rememberReorderableLazyListState
-        if (fromSection != blapSectionByRoom[toKey]) return@rememberReorderableLazyListState
-        val ids = blapFlatRoomIds.toMutableList()
-        val fromIndex = ids.indexOf(fromKey)
-        val toIndex = ids.indexOf(toKey)
-        if (fromIndex < 0 || toIndex < 0) return@rememberReorderableLazyListState
-        ids.add(toIndex, ids.removeAt(fromIndex))
-        eventSink(RoomListEvent.BlapSetRoomOrder(ids.map { RoomId(it) }))
+        val fromId = (from.key as? String)?.let(::RoomId) ?: return@rememberReorderableLazyListState
+        val toId = (to.key as? String)?.let(::RoomId) ?: return@rememberReorderableLazyListState
+        moveBlapRoom(blapFlatRoomIds, blapDraggableSections, fromId, toId)?.let { blapArrangedOrder = it }
     }
-    LazyColumn(
-        state = lazyListState,
-        modifier = modifier,
-        contentPadding = contentPadding,
-    ) {
-        // The banner slot is always the first item of the list, even when there is no banner to display,
-        // so that the rooms keep the same index when a banner is added or removed. Since the rooms do not
-        // have a key, this is required to keep the scroll position.
-        item {
-            RoomListBannerContainer(
-                banner = banner,
-                modifier = Modifier.heightIn(min = bannerSlotMinHeight),
-            ) { displayedBanner ->
-                RoomListBannerView(
-                    banner = displayedBanner,
-                    onActionClick = {
-                        when (displayedBanner) {
-                            RoomListBanner.SetUpRecovery -> onSetUpRecoveryClick()
-                            RoomListBanner.RecoveryKeyConfirmation -> onConfirmRecoveryKeyClick()
-                            RoomListBanner.FullScreenIntentPermission ->
-                                state.fullScreenIntentPermissionsState.eventSink(FullScreenIntentPermissionsEvent.OpenSettings)
-                            RoomListBanner.BatteryOptimization ->
-                                state.batteryOptimizationState.eventSink(BatteryOptimizationEvent.RequestDisableOptimizations)
-                            RoomListBanner.NewNotificationSound,
-                            RoomListBanner.SwipeAvatar -> Unit
-                        }
-                    },
-                    onDismissClick = {
-                        when (displayedBanner) {
-                            RoomListBanner.SetUpRecovery,
-                            RoomListBanner.RecoveryKeyConfirmation -> eventSink(RoomListEvent.DismissBanner)
-                            RoomListBanner.FullScreenIntentPermission ->
-                                state.fullScreenIntentPermissionsState.eventSink(FullScreenIntentPermissionsEvent.Dismiss)
-                            RoomListBanner.BatteryOptimization -> state.batteryOptimizationState.eventSink(BatteryOptimizationEvent.Dismiss)
-                            RoomListBanner.NewNotificationSound -> eventSink(RoomListEvent.DismissNewNotificationSoundBanner)
-                            RoomListBanner.SwipeAvatar -> eventSink(RoomListEvent.DismissSwipeAvatarBanner)
-                        }
-                    },
-                )
-            }
-        }
-        // Blap: in-app update banner. Shown instead of upstream's non-security banners
-        // (see the `banner` computation above), below the always-present banner slot.
-        if (blapShowUpdateBanner && state.blapUpdateBanner != null) {
-            item(key = "blap_update_banner", contentType = "blap_update_banner") {
-                BlapUpdateBanner(
-                    state = state.blapUpdateBanner,
-                    onInstallClick = { eventSink(RoomListEvent.BlapInstallUpdate) },
-                    onDismissClick = { eventSink(RoomListEvent.BlapDismissUpdate) },
-                )
-            }
-        }
-
-        // Blap: drag-to-arrange banner while reorder mode is active.
+    val blapEventSink by rememberUpdatedState(eventSink)
+    // Save once the finger is up (and again if a last move lands after that).
+    LaunchedEffect(state.blapReorderMode) {
+        if (!state.blapReorderMode) return@LaunchedEffect
+        snapshotFlow { blapArrangedOrder.takeIf { !blapReorderableState.isAnyItemDragging } }
+            .filterNotNull()
+            .distinctUntilChanged()
+            .collect { order -> blapEventSink(RoomListEvent.BlapSetRoomOrder(order)) }
+    }
+    val blapExitArrangeMode = {
+        blapArrangedOrder?.let { order -> eventSink(RoomListEvent.BlapSetRoomOrder(order)) }
+        eventSink(RoomListEvent.BlapSetReorderMode(false))
+    }
+    // System back leaves arrange mode instead of the screen.
+    BackHandler(enabled = state.blapReorderMode, onBack = blapExitArrangeMode)
+    Column(modifier = modifier) {
+        // Blap: the arrange bar sits above the list, not in it, so Done is always in reach.
         if (state.blapReorderMode) {
-            item(key = "blap_reorder_banner", contentType = "blap_reorder_banner") {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(ElementTheme.colors.bgSubtleSecondary)
-                        .padding(start = 16.dp, end = 8.dp),
-                ) {
-                    Text(
-                        text = "Drag rooms to arrange",
-                        style = ElementTheme.typography.fontBodyMdMedium,
-                        color = ElementTheme.colors.textPrimary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(
-                        text = stringResource(CommonStrings.action_done),
-                        onClick = { eventSink(RoomListEvent.BlapSetReorderMode(false)) },
+            BlapArrangeBar(onDoneClick = blapExitArrangeMode)
+        }
+        LazyColumn(
+            state = lazyListState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentPadding = contentPadding,
+        ) {
+            // The banner slot is always the first item of the list, even when there is no banner to display,
+            // so that the rooms keep the same index when a banner is added or removed. Since the rooms do not
+            // have a key, this is required to keep the scroll position.
+            item {
+                RoomListBannerContainer(
+                    banner = banner,
+                    modifier = Modifier.heightIn(min = bannerSlotMinHeight),
+                ) { displayedBanner ->
+                    RoomListBannerView(
+                        banner = displayedBanner,
+                        onActionClick = {
+                            when (displayedBanner) {
+                                RoomListBanner.SetUpRecovery -> onSetUpRecoveryClick()
+                                RoomListBanner.RecoveryKeyConfirmation -> onConfirmRecoveryKeyClick()
+                                RoomListBanner.FullScreenIntentPermission ->
+                                    state.fullScreenIntentPermissionsState.eventSink(FullScreenIntentPermissionsEvent.OpenSettings)
+                                RoomListBanner.BatteryOptimization ->
+                                    state.batteryOptimizationState.eventSink(BatteryOptimizationEvent.RequestDisableOptimizations)
+                                RoomListBanner.NewNotificationSound,
+                                RoomListBanner.SwipeAvatar -> Unit
+                            }
+                        },
+                        onDismissClick = {
+                            when (displayedBanner) {
+                                RoomListBanner.SetUpRecovery,
+                                RoomListBanner.RecoveryKeyConfirmation -> eventSink(RoomListEvent.DismissBanner)
+                                RoomListBanner.FullScreenIntentPermission ->
+                                    state.fullScreenIntentPermissionsState.eventSink(FullScreenIntentPermissionsEvent.Dismiss)
+                                RoomListBanner.BatteryOptimization -> state.batteryOptimizationState.eventSink(BatteryOptimizationEvent.Dismiss)
+                                RoomListBanner.NewNotificationSound -> eventSink(RoomListEvent.DismissNewNotificationSoundBanner)
+                                RoomListBanner.SwipeAvatar -> eventSink(RoomListEvent.DismissSwipeAvatarBanner)
+                            }
+                        },
                     )
                 }
             }
-        }
-        // Note: do not use a key for the LazyColumn, or the scroll will not behave as expected if a room
-        // is moved to the top of the list.
-        itemsIndexed(
-            items = blapSpecial,
-            contentType = { _, room -> room.contentType() },
-        ) { index, room ->
-            RoomSummaryRow(
-                room = room,
-                hideInviteAvatars = hideInvitesAvatars,
-                isInviteSeen = room.displayType == RoomSummaryDisplayType.INVITE &&
-                    state.seenRoomInvites.contains(room.roomId),
-                showUnreadCount = state.showUnreadCount,
-                showAllActivity = state.showAllActivity,
-                onClick = onRoomClick,
-                eventSink = eventSink,
-            )
-            if (index != blapSpecial.lastIndex) {
-                HorizontalDivider()
+            // Blap: in-app update banner. Shown instead of upstream's non-security banners
+            // (see the `banner` computation above), below the always-present banner slot.
+            if (blapShowUpdateBanner && state.blapUpdateBanner != null) {
+                item(key = "blap_update_banner", contentType = "blap_update_banner") {
+                    BlapUpdateBanner(
+                        state = state.blapUpdateBanner,
+                        onInstallClick = { eventSink(RoomListEvent.BlapInstallUpdate) },
+                        onDismissClick = { eventSink(RoomListEvent.BlapDismissUpdate) },
+                    )
+                }
             }
-        }
-        blapSections.forEachIndexed { sectionIndex, entry ->
-            item(key = "blap_header_" + entry.key, contentType = "blap_section_header") {
-                BlapSectionHeader(
-                    entry = entry,
-                    onToggle = { eventSink(RoomListEvent.BlapToggleSection(entry.key)) },
-                    starredOnly = state.blapDmStarredOnly,
-                    onToggleStarred = if (entry.section == BlapSection.Dm) {
-                        { eventSink(RoomListEvent.BlapToggleDmStarred) }
+
+            // Note: do not use a key for the LazyColumn, or the scroll will not behave as expected if a room
+            // is moved to the top of the list.
+            itemsIndexed(
+                items = blapSpecial,
+                contentType = { _, room -> room.contentType() },
+            ) { index, room ->
+                RoomSummaryRow(
+                    room = room,
+                    hideInviteAvatars = hideInvitesAvatars,
+                    isInviteSeen = room.displayType == RoomSummaryDisplayType.INVITE &&
+                        state.seenRoomInvites.contains(room.roomId),
+                    showUnreadCount = state.showUnreadCount,
+                    showAllActivity = state.showAllActivity,
+                    onClick = onRoomClick,
+                    eventSink = eventSink,
+                )
+                if (index != blapSpecial.lastIndex) {
+                    HorizontalDivider()
+                }
+            }
+            blapSections.forEachIndexed { sectionIndex, entry ->
+                item(key = "blap_header_" + entry.key, contentType = "blap_section_header") {
+                    BlapSectionHeader(
+                        entry = entry,
+                        onToggle = { eventSink(RoomListEvent.BlapToggleSection(entry.key)) },
+                        starredOnly = state.blapDmStarredOnly,
+                        // No starred view while arranging: every DM is listed then.
+                        onToggleStarred = if (entry.section == BlapSection.Dm && !state.blapReorderMode) {
+                            { eventSink(RoomListEvent.BlapToggleDmStarred) }
+                        } else {
+                            null
+                        },
+                        // Sections reorder from the header menu (desktop drags headers);
+                        // user groups can also be renamed / deleted there.
+                        menuActions = BlapSectionMenuActions(
+                            canMoveUp = sectionIndex > 0,
+                            canMoveDown = sectionIndex < blapSections.lastIndex,
+                            onMoveUp = { eventSink(RoomListEvent.BlapMoveSection(entry.key, -1)) },
+                            onMoveDown = { eventSink(RoomListEvent.BlapMoveSection(entry.key, +1)) },
+                            onMarkAllAsRead = entry.rooms
+                                .filter { it.displayType == RoomSummaryDisplayType.ROOM }
+                                .map { it.roomId }
+                                .takeIf { it.isNotEmpty() }
+                                ?.let { roomIds -> { eventSink(RoomListEvent.BlapMarkRoomsAsRead(roomIds)) } },
+                            onArrange = if (state.blapReorderMode) {
+                                null
+                            } else {
+                                { eventSink(RoomListEvent.BlapSetReorderMode(true)) }
+                            },
+                            onRename = if (entry.isCustom) {
+                                { blapRenameGroup = BlapGroup(entry.key, entry.title.orEmpty()) }
+                            } else {
+                                null
+                            },
+                            onDelete = if (entry.isCustom) {
+                                { eventSink(RoomListEvent.BlapDeleteGroup(entry.key)) }
+                            } else {
+                                null
+                            },
+                        ),
+                    )
+                }
+                if (entry.isCustom && entry.rooms.isEmpty() && !entry.isCollapsed) {
+                    item(key = "blap_empty_" + entry.key, contentType = "blap_group_empty") {
+                        Text(
+                            text = stringResource(CommonStrings.blap_group_empty),
+                            style = ElementTheme.typography.fontBodySmRegular,
+                            color = ElementTheme.colors.textSecondary,
+                            modifier = Modifier.padding(start = 32.dp, end = 16.dp, bottom = 8.dp),
+                        )
+                    }
+                }
+                itemsIndexed(
+                    items = entry.rooms,
+                    // Item keys make LazyColumn anchor the scroll to moved rooms, and give
+                    // ReorderableItem's default animateItem a slide animation on every recency
+                    // re-sort — together the "jitter while loading". Keys only exist for drag &
+                    // drop, so use them (and ReorderableItem) exclusively in reorder mode.
+                    key = if (state.blapReorderMode) {
+                        { _, room -> room.roomId.value }
                     } else {
                         null
                     },
-                    // Sections reorder from the header menu (desktop drags headers);
-                    // user groups can also be renamed / deleted there.
-                    menuActions = BlapSectionMenuActions(
-                        canMoveUp = sectionIndex > 0,
-                        canMoveDown = sectionIndex < blapSections.lastIndex,
-                        onMoveUp = { eventSink(RoomListEvent.BlapMoveSection(entry.key, -1)) },
-                        onMoveDown = { eventSink(RoomListEvent.BlapMoveSection(entry.key, +1)) },
-                        onMarkAllAsRead = entry.rooms
-                            .filter { it.displayType == RoomSummaryDisplayType.ROOM }
-                            .map { it.roomId }
-                            .takeIf { it.isNotEmpty() }
-                            ?.let { roomIds -> { eventSink(RoomListEvent.BlapMarkRoomsAsRead(roomIds)) } },
-                        onRename = if (entry.isCustom) {
-                            { blapRenameGroup = BlapGroup(entry.key, entry.title.orEmpty()) }
-                        } else {
-                            null
-                        },
-                        onDelete = if (entry.isCustom) {
-                            { eventSink(RoomListEvent.BlapDeleteGroup(entry.key)) }
-                        } else {
-                            null
-                        },
-                    ),
-                )
-            }
-            if (entry.isCustom && entry.rooms.isEmpty() && !entry.isCollapsed) {
-                item(key = "blap_empty_" + entry.key, contentType = "blap_group_empty") {
-                    Text(
-                        text = stringResource(CommonStrings.blap_group_empty),
-                        style = ElementTheme.typography.fontBodySmRegular,
-                        color = ElementTheme.colors.textSecondary,
-                        modifier = Modifier.padding(start = 32.dp, end = 16.dp, bottom = 8.dp),
-                    )
-                }
-            }
-            itemsIndexed(
-                items = entry.rooms,
-                // Item keys make LazyColumn anchor the scroll to moved rooms, and give
-                // ReorderableItem's default animateItem a slide animation on every recency
-                // re-sort — together the "jitter while loading". Keys only exist for drag &
-                // drop, so use them (and ReorderableItem) exclusively in reorder mode.
-                key = if (state.blapReorderMode) {
-                    { _, room -> room.roomId.value }
-                } else {
-                    null
-                },
-                contentType = { _, room -> room.contentType() },
-            ) { index, room ->
-                if (state.blapReorderMode) {
-                    ReorderableItem(blapReorderableState, key = room.roomId.value) { isDragging ->
+                    contentType = { _, room -> room.contentType() },
+                ) { index, room ->
+                    if (state.blapReorderMode) {
+                        // Pending invites stay pinned on top of their section: not draggable.
+                        val isDraggable = room.displayType == RoomSummaryDisplayType.ROOM
+                        ReorderableItem(blapReorderableState, key = room.roomId.value, enabled = isDraggable) { isDragging ->
+                            // Only the handle starts a drag, so dragging the row scrolls the list.
+                            val handleModifier = Modifier.draggableHandle()
+                            BlapSectionRoomRow(
+                                room = room,
+                                hideInvitesAvatars = hideInvitesAvatars,
+                                state = state,
+                                showDivider = index != entry.rooms.lastIndex,
+                                onRoomClick = onRoomClick,
+                                eventSink = eventSink,
+                                arrangeHandle = if (isDraggable) {
+                                    { BlapArrangeHandle(modifier = handleModifier) }
+                                } else {
+                                    null
+                                },
+                                modifier = if (isDragging) Modifier.background(ElementTheme.colors.bgSubtleSecondary) else Modifier,
+                            )
+                        }
+                    } else {
                         BlapSectionRoomRow(
                             room = room,
                             hideInvitesAvatars = hideInvitesAvatars,
@@ -503,49 +535,95 @@ private fun RoomsViewList(
                             showDivider = index != entry.rooms.lastIndex,
                             onRoomClick = onRoomClick,
                             eventSink = eventSink,
-                            // In reorder mode the whole row is the drag handle (long-press
-                            // drag conflicted with the row's context menu).
-                            modifier = Modifier
-                                .draggableHandle()
-                                .then(if (isDragging) Modifier.background(ElementTheme.colors.bgSubtleSecondary) else Modifier),
                         )
                     }
-                } else {
-                    BlapSectionRoomRow(
-                        room = room,
-                        hideInvitesAvatars = hideInvitesAvatars,
-                        state = state,
-                        showDivider = index != entry.rooms.lastIndex,
-                        onRoomClick = onRoomClick,
-                        eventSink = eventSink,
+                }
+            }
+            // Blap: create a user group (rooms move in from their context menu).
+            item(key = "blap_new_group", contentType = "blap_new_group") {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { blapCreateGroup = true }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    Icon(
+                        imageVector = CompoundIcons.Plus(),
+                        contentDescription = null,
+                        tint = ElementTheme.colors.iconSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(CommonStrings.blap_new_group),
+                        style = ElementTheme.typography.fontBodyMdMedium,
+                        color = ElementTheme.colors.textSecondary,
                     )
                 }
             }
         }
-        // Blap: create a user group (rooms move in from their context menu).
-        item(key = "blap_new_group", contentType = "blap_new_group") {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { blapCreateGroup = true }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-            ) {
-                Icon(
-                    imageVector = CompoundIcons.Plus(),
-                    contentDescription = null,
-                    tint = ElementTheme.colors.iconSecondary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
+    }
+}
+
+/** Blap: pinned above the room list while arranging. */
+@Composable
+private fun BlapArrangeBar(
+    onDoneClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(ElementTheme.colors.bgSubtleSecondary),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+        ) {
+            Icon(
+                imageVector = CompoundIcons.DragList(),
+                contentDescription = null,
+                tint = ElementTheme.colors.iconAccentPrimary,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(CommonStrings.blap_new_group),
-                    style = ElementTheme.typography.fontBodyMdMedium,
+                    text = stringResource(CommonStrings.blap_arrange_channels),
+                    style = ElementTheme.typography.fontBodyLgMedium,
+                    color = ElementTheme.colors.textPrimary,
+                )
+                Text(
+                    text = stringResource(CommonStrings.blap_arrange_hint),
+                    style = ElementTheme.typography.fontBodySmRegular,
                     color = ElementTheme.colors.textSecondary,
                 )
             }
+            Spacer(modifier = Modifier.width(12.dp))
+            Button(
+                text = stringResource(CommonStrings.action_done),
+                onClick = onDoneClick,
+                size = ButtonSize.Small,
+            )
         }
+        HorizontalDivider()
     }
+}
+
+/** Blap: the only part of a row that starts a drag in arrange mode. */
+@Composable
+private fun BlapArrangeHandle(
+    modifier: Modifier = Modifier,
+) {
+    Icon(
+        imageVector = CompoundIcons.DragList(),
+        contentDescription = stringResource(CommonStrings.blap_arrange_handle),
+        tint = ElementTheme.colors.iconSecondary,
+        modifier = modifier
+            .size(48.dp)
+            .padding(12.dp),
+    )
 }
 
 @Composable
@@ -557,6 +635,7 @@ private fun BlapSectionRoomRow(
     onRoomClick: (RoomListRoomSummary) -> Unit,
     eventSink: (RoomListEvent) -> Unit,
     modifier: Modifier = Modifier,
+    arrangeHandle: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier = modifier) {
         RoomSummaryRow(
@@ -568,6 +647,7 @@ private fun BlapSectionRoomRow(
             showUnreadCount = state.showUnreadCount,
             showAllActivity = state.showAllActivity,
             onClick = onRoomClick,
+            blapArrangeHandle = arrangeHandle,
             eventSink = eventSink,
         )
         // Any room with an active call shows who's in it — not just classified

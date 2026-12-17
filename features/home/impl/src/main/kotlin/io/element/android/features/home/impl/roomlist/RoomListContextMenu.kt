@@ -156,7 +156,7 @@ private fun RoomListModalBottomSheetContent(
         ListItem(
             content = {
                 Text(
-                    text = "Reorder rooms",
+                    text = stringResource(id = CommonStrings.blap_arrange_channels),
                     style = MaterialTheme.typography.bodyLarge,
                 )
             },

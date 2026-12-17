@@ -57,6 +57,8 @@ internal data class BlapSectionMenuActions(
     val onMoveDown: () -> Unit,
     /** null when the section lists no rooms */
     val onMarkAllAsRead: (() -> Unit)? = null,
+    /** Enters drag-to-arrange mode; null while already arranging. */
+    val onArrange: (() -> Unit)? = null,
     /** user groups only */
     val onRename: (() -> Unit)? = null,
     val onDelete: (() -> Unit)? = null,
@@ -129,6 +131,16 @@ internal fun BlapSectionHeader(
                                 menuActions.onMarkAllAsRead.invoke()
                             },
                             leadingIcon = { Icon(imageVector = CompoundIcons.MarkAsRead(), contentDescription = null) },
+                        )
+                    }
+                    if (menuActions.onArrange != null) {
+                        DropdownMenuItem(
+                            text = { Text(text = stringResource(CommonStrings.blap_arrange_channels)) },
+                            onClick = {
+                                menuOpen = false
+                                menuActions.onArrange.invoke()
+                            },
+                            leadingIcon = { Icon(imageVector = CompoundIcons.DragList(), contentDescription = null) },
                         )
                     }
                     DropdownMenuItem(

@@ -14,11 +14,13 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import com.google.common.truth.Truth.assertThat
 import io.element.android.features.home.impl.HomeEvent
 import io.element.android.features.home.impl.HomeView
 import io.element.android.features.home.impl.R
@@ -34,6 +36,7 @@ import io.element.android.tests.testutils.EventsRecorder
 import io.element.android.tests.testutils.clickOn
 import io.element.android.tests.testutils.ensureCalledOnce
 import io.element.android.tests.testutils.ensureCalledOnceWithParam
+import io.element.android.tests.testutils.pressBackKey
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.setSafeContent
 import org.junit.Test
@@ -243,6 +246,73 @@ class RoomListViewTest : RobolectricTest() {
 
         onNodeWithText(room0.latestEvent.content().toString()).performTouchInput { longClick() }
         eventsRecorder.assertSingle(RoomListEvent.ShowContextMenu(room0))
+    }
+
+    @Config(qualifiers = "h1024dp")
+    @Test
+    fun `in arrange mode the pinned Done button saves and leaves the mode`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<RoomListEvent>()
+        setRoomListView(
+            state = aRoomListState(
+                contentState = aRoomsContentState(blapReorderMode = true),
+                eventSink = eventsRecorder,
+            ),
+        )
+        // Remove automatic initial events
+        eventsRecorder.clear()
+
+        onNodeWithText(activity!!.getString(CommonStrings.blap_arrange_channels)).assertExists()
+        clickOn(CommonStrings.action_done)
+        // Nothing was dragged, so there is no order to save
+        eventsRecorder.assertSingle(RoomListEvent.BlapSetReorderMode(false))
+    }
+
+    @Config(qualifiers = "h1024dp")
+    @Test
+    fun `in arrange mode back leaves the mode`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<RoomListEvent>()
+        setRoomListView(
+            state = aRoomListState(
+                contentState = aRoomsContentState(blapReorderMode = true),
+                eventSink = eventsRecorder,
+            ),
+        )
+        // Remove automatic initial events
+        eventsRecorder.clear()
+
+        pressBackKey()
+        eventsRecorder.assertSingle(RoomListEvent.BlapSetReorderMode(false))
+    }
+
+    @Config(qualifiers = "h1024dp")
+    @Test
+    fun `in arrange mode rooms have a drag handle and neither open nor show their menu`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<RoomListEvent>()
+        val state = aRoomListState(
+            contentState = aRoomsContentState(blapReorderMode = true),
+            eventSink = eventsRecorder,
+        )
+        val rooms = state.contentAsRooms().summaries.filter { it.displayType == RoomSummaryDisplayType.ROOM }
+        // onRoomClick defaults to a callback that fails the test when called
+        setRoomListView(state = state)
+        // Remove automatic initial events
+        eventsRecorder.clear()
+
+        val handle = activity!!.getString(CommonStrings.blap_arrange_handle)
+        assertThat(onAllNodesWithContentDescription(handle).fetchSemanticsNodes()).hasSize(rooms.size)
+        onNodeWithText(rooms.first().latestEvent.content().toString())
+            .performClick()
+            .performTouchInput { longClick() }
+        eventsRecorder.assertEmpty()
+    }
+
+    @Config(qualifiers = "h1024dp")
+    @Test
+    fun `outside arrange mode there is no arrange bar and no drag handle`() = runAndroidComposeUiTest {
+        setRoomListView(state = aRoomListState(eventSink = EventsRecorder<RoomListEvent>()))
+        val context = activity!!
+        onNodeWithText(context.getString(CommonStrings.blap_arrange_channels)).assertDoesNotExist()
+        onNodeWithContentDescription(context.getString(CommonStrings.blap_arrange_handle)).assertDoesNotExist()
     }
 
     @Test

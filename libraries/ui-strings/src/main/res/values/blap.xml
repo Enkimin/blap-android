@@ -16,6 +16,9 @@
     <string name="blap_group_empty">Move channels or chats here from their menu</string>
     <string name="blap_move_to_group">Move to group</string>
     <string name="blap_no_group">No group</string>
+    <string name="blap_arrange_channels">Arrange channels</string>
+    <string name="blap_arrange_hint">Drag a handle to move a channel within its section</string>
+    <string name="blap_arrange_handle">Drag to reorder</string>
     <string name="blap_search_chats_header">Chats</string>
     <string name="blap_search_messages_header">Messages</string>
     <string name="blap_room_search_tab_text">Text</string>
@@ -23,6 +26,9 @@
     <string name="blap_room_search_tab_links">Links</string>
     <string name="blap_room_search_hint">Search this chat</string>
     <string name="blap_room_search_no_results">No results</string>
+    <string name="blap_thread_in_room">in %1$s</string>
+    <string name="blap_threads_empty_title">No threads yet</string>
+    <string name="blap_threads_empty_subtitle">Reply to a message in a thread and it will show up here.</string>
     <string name="blap_push_server_title">Push server</string>
     <string name="blap_push_server_default">Blap\'s server</string>
     <string name="blap_push_server_dialog_content">Notifications reach this phone through an ntfy server. Enter the address of your own to use it instead of Blap\'s. Your homeserver must be able to reach it.</string>

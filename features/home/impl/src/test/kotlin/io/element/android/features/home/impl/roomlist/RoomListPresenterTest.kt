@@ -8,6 +8,7 @@
 
 package io.element.android.features.home.impl.roomlist
 
+import androidx.compose.runtime.mutableStateOf
 import com.google.common.truth.Truth.assertThat
 import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.features.announcement.api.Announcement
@@ -25,6 +26,7 @@ import io.element.android.features.home.impl.search.aGlobalSearchState
 import io.element.android.features.home.impl.search.aRoomListSearchState
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
 import io.element.android.features.home.impl.spacefilters.aDisabledSpaceFiltersState
+import io.element.android.features.home.impl.spacefilters.aSelectedSpaceFiltersState
 import io.element.android.features.invite.api.SeenInvitesStore
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteEvent
 import io.element.android.features.invite.api.acceptdecline.AcceptDeclineInviteState
@@ -736,6 +738,94 @@ class RoomListPresenterTest {
             }.last()
             assertThat(unreadCountDisabledState.contentAsRooms().showAllActivity).isFalse()
             assertThat(unreadCountDisabledState.contentAsRooms().showUnreadCount).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private fun aLoadedRoomListClient(): MatrixClient {
+        val roomList = FakeDynamicRoomList(
+            summaries = MutableStateFlow(listOf(aRoomSummary())),
+            loadingState = MutableStateFlow(RoomList.LoadingState.Loaded(1)),
+        )
+        return FakeMatrixClient(
+            roomListService = FakeRoomListService(createRoomListLambda = { roomList }),
+        )
+    }
+
+    @Test
+    fun `present - blap arrange mode expands every section and gives the collapse state back on exit`() = runTest {
+        val sharedPreferences = InMemorySharedPreferences()
+        val presenter = createRoomListPresenter(
+            client = aLoadedRoomListClient(),
+            sharedPreferences = sharedPreferences,
+        )
+        presenter.test {
+            val initialState = consumeItemsUntilPredicate { state -> state.contentState is RoomListContentState.Rooms }.last()
+            // Home starts with the channel sections collapsed
+            assertThat(initialState.contentAsRooms().blapReorderMode).isFalse()
+            assertThat(initialState.contentAsRooms().blapCollapsedSections).containsExactly("text", "voice")
+
+            initialState.eventSink(RoomListEvent.BlapSetReorderMode(true))
+            val arrangingState = consumeItemsUntilPredicate { state -> state.contentAsRooms().blapReorderMode }.last()
+            assertThat(arrangingState.contentAsRooms().blapCollapsedSections).isEmpty()
+            assertThat(arrangingState.contentAsRooms().blapDmStarredOnly).isFalse()
+
+            // Toggling is ignored while arranging: nothing is stored
+            arrangingState.eventSink(RoomListEvent.BlapToggleSection("dm"))
+            arrangingState.eventSink(RoomListEvent.BlapToggleDmStarred)
+            arrangingState.eventSink(RoomListEvent.BlapSetReorderMode(false))
+            val finalState = consumeItemsUntilPredicate { state -> !state.contentAsRooms().blapReorderMode }.last()
+            assertThat(finalState.contentAsRooms().blapCollapsedSections).containsExactly("text", "voice")
+            assertThat(finalState.contentAsRooms().blapDmStarredOnly).isFalse()
+            assertThat(sharedPreferences.all).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - blap room order is merged into the saved one and persisted`() = runTest {
+        val hidden1 = RoomId("!hidden1:domain")
+        val hidden2 = RoomId("!hidden2:domain")
+        val sharedPreferences = InMemorySharedPreferences()
+        sharedPreferences.edit()
+            .putString("blap_room_order_all", listOf(hidden1, A_ROOM_ID, hidden2, A_ROOM_ID_2).joinToString(",") { it.value })
+            .apply()
+        val presenter = createRoomListPresenter(
+            client = aLoadedRoomListClient(),
+            sharedPreferences = sharedPreferences,
+        )
+        presenter.test {
+            val initialState = consumeItemsUntilPredicate { state -> state.contentState is RoomListContentState.Rooms }.last()
+            assertThat(initialState.contentAsRooms().blapManualOrder).containsExactly(hidden1, A_ROOM_ID, hidden2, A_ROOM_ID_2).inOrder()
+
+            // Only the rooms on screen are sent
+            initialState.eventSink(RoomListEvent.BlapSetRoomOrder(listOf(A_ROOM_ID_2, A_ROOM_ID)))
+            val expectedOrder = listOf(hidden1, A_ROOM_ID_2, hidden2, A_ROOM_ID)
+            val finalState = consumeItemsUntilPredicate { state -> state.contentAsRooms().blapManualOrder == expectedOrder }.last()
+            assertThat(finalState.contentAsRooms().blapManualOrder).containsExactlyElementsIn(expectedOrder).inOrder()
+            assertThat(sharedPreferences.getString("blap_room_order_all", null)).isEqualTo(expectedOrder.joinToString(",") { it.value })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - blap arrange mode ends when another space is selected`() = runTest {
+        val spaceFiltersState = mutableStateOf<SpaceFiltersState>(aDisabledSpaceFiltersState())
+        val presenter = createRoomListPresenter(
+            client = aLoadedRoomListClient(),
+            spaceFiltersPresenter = { spaceFiltersState.value },
+        )
+        presenter.test {
+            val initialState = consumeItemsUntilPredicate { state -> state.contentState is RoomListContentState.Rooms }.last()
+            initialState.eventSink(RoomListEvent.BlapSetReorderMode(true))
+            consumeItemsUntilPredicate { state -> state.contentAsRooms().blapReorderMode }
+
+            spaceFiltersState.value = aSelectedSpaceFiltersState()
+            val finalState = consumeItemsUntilPredicate { state ->
+                state.spaceFiltersState is SpaceFiltersState.Selected && !state.contentAsRooms().blapReorderMode
+            }.last()
+            assertThat(finalState.contentAsRooms().blapReorderMode).isFalse()
+            assertThat(finalState.contentAsRooms().blapInSpace).isTrue()
             cancelAndIgnoreRemainingEvents()
         }
     }

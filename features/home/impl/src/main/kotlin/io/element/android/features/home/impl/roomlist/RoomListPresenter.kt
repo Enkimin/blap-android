@@ -240,8 +240,9 @@ class RoomListPresenter(
                     ?.split(",")?.filter { it.isNotBlank() }?.map { RoomId(it) }.orEmpty()
             )
         }
-        // Blap: drag-to-arrange mode, entered from the room context menu.
-        var blapReorderMode by remember { mutableStateOf(false) }
+        // Blap: drag-to-arrange mode, entered from the room context menu or a section's menu.
+        // Keyed on the space: the order is per space, so switching space leaves the mode.
+        var blapReorderMode by remember(selectedSpaceId) { mutableStateOf(false) }
         // Blap: DM section "starred view" (favourites only), per space, persisted.
         var blapDmStarredOnly by remember(selectedSpaceId) {
             mutableStateOf(sharedPreferences.getBoolean(blapDmStarredKey(selectedSpaceId), false))
@@ -432,7 +433,8 @@ class RoomListPresenter(
                     }
                     persistBlapGroups()
                 }
-                is RoomListEvent.BlapToggleSection -> {
+                // Sections are all expanded while arranging; the stored state must not change.
+                is RoomListEvent.BlapToggleSection -> if (!blapReorderMode) {
                     val key = event.key
                     blapCollapsedSections = if (key in blapCollapsedSections) {
                         blapCollapsedSections - key
@@ -442,15 +444,20 @@ class RoomListPresenter(
                     sharedPreferences.edit { putStringSet(blapCollapseKey(selectedSpaceId), blapCollapsedSections) }
                 }
                 is RoomListEvent.BlapSetRoomOrder -> {
-                    blapManualOrder = event.order
-                    sharedPreferences.edit {
-                        putString(blapOrderKey(selectedSpaceId), event.order.joinToString(",") { it.value })
+                    // The event carries the rooms on screen only: merge, so that rooms which
+                    // were not listed keep their saved positions.
+                    val merged = mergeBlapRoomOrder(saved = blapManualOrder, arranged = event.order)
+                    if (merged != blapManualOrder) {
+                        blapManualOrder = merged
+                        sharedPreferences.edit {
+                            putString(blapOrderKey(selectedSpaceId), merged.joinToString(",") { it.value })
+                        }
                     }
                 }
                 is RoomListEvent.BlapSetReorderMode -> {
                     blapReorderMode = event.enabled
                 }
-                RoomListEvent.BlapToggleDmStarred -> {
+                RoomListEvent.BlapToggleDmStarred -> if (!blapReorderMode) {
                     blapDmStarredOnly = !blapDmStarredOnly
                     sharedPreferences.edit { putBoolean(blapDmStarredKey(selectedSpaceId), blapDmStarredOnly) }
                 }
@@ -528,11 +535,14 @@ class RoomListPresenter(
             showUnreadCount,
             showAllActivity,
             blapVoiceRoomIds,
-            blapCollapsedSections,
+            // Blap: while arranging, every section lists all of its rooms — a collapsed
+            // section or the starred DM view would hide rooms from the drag. Nothing is
+            // persisted, so the user's collapse state is back when the mode ends.
+            if (blapReorderMode) emptySet() else blapCollapsedSections,
             blapManualOrder,
             blapCallUsers,
             blapReorderMode,
-            blapDmStarredOnly,
+            blapDmStarredOnly && !blapReorderMode,
             blapInSpace = selectedSpaceId != null,
             blapGroups = blapGroups,
             blapRoomGroups = blapRoomGroups,

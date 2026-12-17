@@ -142,3 +142,57 @@ fun buildBlapSections(
     }
     return special to entries
 }
+
+/**
+ * Arrange mode: where each draggable room sits, by the key of its section (built-in key or
+ * user group id). Pending invites are pinned by [buildBlapSections] and are not draggable.
+ */
+fun blapDraggableRoomSections(sections: List<BlapSectionEntry>): Map<RoomId, String> {
+    return sections.flatMap { entry ->
+        entry.rooms
+            .filter { it.displayType == RoomSummaryDisplayType.ROOM }
+            .map { it.roomId to entry.key }
+    }.toMap()
+}
+
+/**
+ * Arrange mode: moves [from] to the slot of [to] in the flat displayed [order].
+ * Returns null when the move is not allowed — a room only moves within its own section
+ * (built-in or user group), so a drag over another section drops nothing.
+ */
+fun moveBlapRoom(
+    order: List<RoomId>,
+    sectionByRoom: Map<RoomId, String>,
+    from: RoomId,
+    to: RoomId,
+): List<RoomId>? {
+    if (from == to) return null
+    val fromSection = sectionByRoom[from] ?: return null
+    if (fromSection != sectionByRoom[to]) return null
+    val fromIndex = order.indexOf(from)
+    val toIndex = order.indexOf(to)
+    if (fromIndex < 0 || toIndex < 0) return null
+    return order.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
+}
+
+/**
+ * Merges a freshly arranged [arranged] order (the rooms on screen) into the [saved] one.
+ * Rooms that are saved but were not on screen (other filter, not loaded yet…) keep their
+ * place relative to each other instead of losing it: the arranged rooms take over the slots
+ * the arranged rooms had, in their new order, and rooms that had no slot yet go last.
+ */
+fun mergeBlapRoomOrder(saved: List<RoomId>, arranged: List<RoomId>): List<RoomId> {
+    val arrangedDistinct = arranged.distinct()
+    val arrangedSet = arrangedDistinct.toSet()
+    val next = arrangedDistinct.iterator()
+    val merged = ArrayList<RoomId>(saved.size + arrangedDistinct.size)
+    for (id in saved.distinct()) {
+        if (id in arrangedSet) {
+            if (next.hasNext()) merged += next.next()
+        } else {
+            merged += id
+        }
+    }
+    while (next.hasNext()) merged += next.next()
+    return merged
+}

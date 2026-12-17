@@ -97,7 +97,7 @@ sealed interface RoomListContentState {
         // profiles for users in active calls
         val blapManualOrder: ImmutableList<RoomId> = persistentListOf(),
         val blapCallUsers: ImmutableMap<UserId, MatrixUser> = persistentMapOf(),
-        // Blap: drag-to-arrange mode (whole rows become drag handles, Done exits)
+        // Blap: drag-to-arrange mode (rows get a drag handle, the pinned bar's Done exits)
         val blapReorderMode: Boolean = false,
         // Blap: DM section shows only favourited DMs ("starred view"), per space
         val blapDmStarredOnly: Boolean = false,

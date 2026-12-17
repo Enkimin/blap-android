@@ -46,12 +46,13 @@ sealed interface RoomListEvent {
     data object BlapInstallUpdate : RoomListEvent
     data object BlapDismissUpdate : RoomListEvent
 
-    // Blap: persist the new manual room order after a drag (full displayed order)
+    // Blap: persist the manual room order after a drag. Carries the rooms on screen in their
+    // new order; the presenter merges it into the saved order.
     data class BlapSetRoomOrder(val order: List<RoomId>) : RoomListEvent
 
     sealed interface ContextMenuEvent : RoomListEvent
 
-    // Blap: enter/exit drag-to-arrange mode (entered from the room context menu)
+    // Blap: enter/exit drag-to-arrange mode (entered from the room context menu or a section's menu)
     data class BlapSetReorderMode(val enabled: Boolean) : ContextMenuEvent
 
     // Blap: put a room into a user group (null = back to its natural section)

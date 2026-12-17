@@ -79,9 +79,10 @@ internal fun RoomSummaryRow(
     onClick: (RoomListRoomSummary) -> Unit,
     modifier: Modifier = Modifier,
     showUnreadCount: Boolean = false,
-    // Blap: drag handle for manual reordering, applied to the avatar so the row's
-    // long-press context menu keeps working
-    blapAvatarModifier: Modifier = Modifier,
+    // Blap: arrange mode. When set, it renders at the row's trailing edge (the drag handle)
+    // and the row itself neither opens the room nor shows its context menu, so that
+    // dragging anywhere else on the row just scrolls the list.
+    blapArrangeHandle: (@Composable () -> Unit)? = null,
     showAllActivity: Boolean = false,
     eventSink: (RoomListEvent) -> Unit,
 ) {
@@ -127,7 +128,7 @@ internal fun RoomSummaryRow(
                     onLongClick = {
                         eventSink(RoomListEvent.ShowContextMenu(room))
                     },
-                    blapAvatarModifier = blapAvatarModifier,
+                    blapArrangeHandle = blapArrangeHandle,
                 ) {
                     NameAndTimestampRow(
                         name = room.name,
@@ -182,18 +183,22 @@ private fun RoomSummaryScaffoldRow(
     onLongClick: (RoomListRoomSummary) -> Unit,
     modifier: Modifier = Modifier,
     hideAvatarImage: Boolean = false,
-    blapAvatarModifier: Modifier = Modifier,
+    blapArrangeHandle: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val clickModifier = Modifier
-        .combinedClickable(
-            onClick = { onClick(room) },
-            onLongClick = { onLongClick(room) },
-            onLongClickLabel = stringResource(CommonStrings.action_open_context_menu),
-            indication = ripple(),
-            interactionSource = remember { MutableInteractionSource() }
-        )
-        .onKeyboardContextMenuAction { onLongClick(room) }
+    val clickModifier = if (blapArrangeHandle != null) {
+        Modifier
+    } else {
+        Modifier
+            .combinedClickable(
+                onClick = { onClick(room) },
+                onLongClick = { onLongClick(room) },
+                onLongClickLabel = stringResource(CommonStrings.action_open_context_menu),
+                indication = ripple(),
+                interactionSource = remember { MutableInteractionSource() }
+            )
+            .onKeyboardContextMenuAction { onLongClick(room) }
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -202,7 +207,7 @@ private fun RoomSummaryScaffoldRow(
             .padding(horizontal = 16.dp, vertical = 11.dp)
             .height(IntrinsicSize.Min),
     ) {
-        Box(modifier = blapAvatarModifier) {
+        Box {
             Avatar(
                 avatarData = room.avatarData,
                 avatarType = if (room.isSpace) {
@@ -225,9 +230,16 @@ private fun RoomSummaryScaffoldRow(
         }
         Spacer(modifier = Modifier.width(16.dp))
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.weight(1f),
             content = content,
         )
+        if (blapArrangeHandle != null) {
+            Box(
+                modifier = Modifier.align(Alignment.CenterVertically),
+            ) {
+                blapArrangeHandle()
+            }
+        }
     }
 }
 

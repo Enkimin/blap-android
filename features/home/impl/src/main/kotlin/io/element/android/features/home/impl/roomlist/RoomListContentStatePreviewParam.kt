@@ -33,6 +33,9 @@ open class RoomListContentStatePreviewParam : PreviewParameterProvider<RoomListC
             aRoomsContentState(
                 showSwipeAvatarBanner = true,
             ),
+            aRoomsContentState(
+                blapReorderMode = true,
+            ),
         )
 }
 
@@ -48,6 +51,7 @@ internal fun aRoomsContentState(
     seenRoomInvites: Set<RoomId> = emptySet(),
     blapVoiceRoomIds: Set<RoomId> = emptySet(),
     blapCollapsedSections: Set<String> = emptySet(),
+    blapReorderMode: Boolean = false,
 ) = RoomListContentState.Rooms(
     securityBannerState = securityBannerState,
     showNewNotificationSoundBanner = showNewNotificationSoundBanner,
@@ -60,6 +64,7 @@ internal fun aRoomsContentState(
     seenRoomInvites = seenRoomInvites.toImmutableSet(),
     blapVoiceRoomIds = blapVoiceRoomIds.toImmutableSet(),
     blapCollapsedSections = blapCollapsedSections.toImmutableSet(),
+    blapReorderMode = blapReorderMode,
 )
 
 internal fun aSkeletonContentState() = RoomListContentState.Skeleton(16)

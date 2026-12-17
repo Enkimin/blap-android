@@ -231,4 +231,79 @@ class BlapSectionsTest {
         assertThat(special).isEmpty()
         assertThat(entries).isEmpty()
     }
+
+    @Test
+    fun `rooms of built-in sections and user groups are draggable, pending invites are not`() {
+        val dmInvite = aRoomListRoomSummary(id = "!dminvite:domain", isDm = true, displayType = RoomSummaryDisplayType.INVITE)
+        val (_, entries) = build(
+            listOf(text1, text2, dm1, dmInvite),
+            groups = listOf(BlapGroup("g:a", "Group A")),
+            roomGroups = mapOf(text2.roomId to "g:a"),
+        )
+        assertThat(blapDraggableRoomSections(entries)).isEqualTo(
+            mapOf(
+                text1.roomId to "text",
+                text2.roomId to "g:a",
+                dm1.roomId to "dm",
+            )
+        )
+    }
+
+    private val a = RoomId("!a:domain")
+    private val b = RoomId("!b:domain")
+    private val c = RoomId("!c:domain")
+    private val d = RoomId("!d:domain")
+
+    @Test
+    fun `a room moves to the slot of another room of its section`() {
+        val sections = mapOf(a to "text", b to "text", c to "text", d to "dm")
+        assertThat(moveBlapRoom(listOf(a, b, c, d), sections, from = a, to = c)).containsExactly(b, c, a, d).inOrder()
+        assertThat(moveBlapRoom(listOf(a, b, c, d), sections, from = c, to = a)).containsExactly(c, a, b, d).inOrder()
+    }
+
+    @Test
+    fun `a room moves within a user group`() {
+        val sections = mapOf(a to "g:a", b to "g:a", c to "text")
+        assertThat(moveBlapRoom(listOf(c, a, b), sections, from = b, to = a)).containsExactly(c, b, a).inOrder()
+    }
+
+    @Test
+    fun `a room does not move to another section, onto itself or onto something that is not draggable`() {
+        val sections = mapOf(a to "text", b to "dm", c to "g:a")
+        val order = listOf(a, b, c, d)
+        assertThat(moveBlapRoom(order, sections, from = a, to = b)).isNull()
+        assertThat(moveBlapRoom(order, sections, from = a, to = c)).isNull()
+        assertThat(moveBlapRoom(order, sections, from = c, to = a)).isNull()
+        assertThat(moveBlapRoom(order, sections, from = a, to = a)).isNull()
+        // d is listed but not draggable (a pending invite)
+        assertThat(moveBlapRoom(order, sections, from = a, to = d)).isNull()
+        assertThat(moveBlapRoom(order, sections, from = d, to = a)).isNull()
+    }
+
+    @Test
+    fun `merging an arranged order into an empty saved order gives the arranged order`() {
+        assertThat(mergeBlapRoomOrder(saved = emptyList(), arranged = listOf(b, a))).containsExactly(b, a).inOrder()
+    }
+
+    @Test
+    fun `merging keeps the positions of saved rooms that were not on screen`() {
+        val hidden1 = RoomId("!hidden1:domain")
+        val hidden2 = RoomId("!hidden2:domain")
+        val merged = mergeBlapRoomOrder(saved = listOf(hidden1, a, hidden2, b, c), arranged = listOf(c, a, b))
+        assertThat(merged).containsExactly(hidden1, c, hidden2, a, b).inOrder()
+    }
+
+    @Test
+    fun `merging puts arranged rooms that had no saved position last, in their arranged order`() {
+        val hidden = RoomId("!hidden:domain")
+        val merged = mergeBlapRoomOrder(saved = listOf(a, hidden), arranged = listOf(d, c, a))
+        assertThat(merged).containsExactly(d, hidden, c, a).inOrder()
+    }
+
+    @Test
+    fun `merging the same arranged order twice changes nothing`() {
+        val hidden = RoomId("!hidden:domain")
+        val once = mergeBlapRoomOrder(saved = listOf(a, hidden, b), arranged = listOf(b, c, a))
+        assertThat(mergeBlapRoomOrder(saved = once, arranged = listOf(b, c, a))).isEqualTo(once)
+    }
 }
