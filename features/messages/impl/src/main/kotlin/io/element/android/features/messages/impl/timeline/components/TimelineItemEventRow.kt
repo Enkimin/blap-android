@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
@@ -46,11 +45,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -61,7 +58,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
@@ -105,7 +101,6 @@ import io.element.android.libraries.designsystem.components.avatar.Avatar
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.designsystem.components.avatar.AvatarType
-import io.element.android.libraries.designsystem.modifiers.niceClickable
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewWithExtraLargeHeight
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
@@ -144,7 +139,6 @@ import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.testtags.testTag
 import io.element.android.libraries.ui.common.layout.ContentAvoidingLayout
 import io.element.android.libraries.ui.common.layout.ContentAvoidingLayoutData
-import io.element.android.libraries.ui.strings.CommonPlurals
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.libraries.ui.utils.a11y.isTalkbackActive
 import io.element.android.libraries.ui.utils.text.detect
@@ -371,6 +365,13 @@ fun TimelineItemEventRow(
                 .padding(top = 4.dp)
                 .hiddenFromAccessibilityWhile(isSelectionToggle)
         )
+
+        // Blap: in a thread, set the message that started it apart from the replies below it.
+        if (timelineMode is Timeline.Mode.Thread && event.eventId?.toThreadId() == timelineMode.threadRootId) {
+            BlapThreadRootSeparator(
+                numberOfReplies = (event.threadInfo as? TimelineItemThreadInfo.ThreadRoot)?.summary?.numberOfReplies,
+            )
+        }
     }
 }
 
@@ -430,70 +431,26 @@ private fun ThreadSummaryView(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Blap: compact pill in the skin's own surface and accent colours, shared with the thread list.
     BoxWithConstraints(modifier = modifier) {
-        Row(
+        val latestEvent = threadSummary.latestEvent.dataOrNull()
+        BlapThreadSummaryPill(
             modifier = Modifier
                 .then(if (!isOutgoing) Modifier.padding(start = 16.dp) else Modifier)
-                .graphicsLayer {
-                    shape = RoundedCornerShape(8.dp)
-                    clip = true
-                }
-                .background(MessageEventBubbleDefaults.backgroundBubbleColor(isOutgoing))
-                .niceClickable(onClick)
-                .padding(horizontal = 12.dp, vertical = 10.dp)
                 .widthIn(max = (maxWidth - 24.dp) * MessageEventBubbleDefaults.BUBBLE_WIDTH_RATIO),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                modifier = Modifier.size(20.dp),
-                imageVector = CompoundIcons.ThreadsSolid(),
-                contentDescription = null,
-                tint = ElementTheme.colors.iconSecondary,
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = pluralStringResource(CommonPlurals.common_replies, threadSummary.numberOfReplies.toInt(), threadSummary.numberOfReplies),
-                style = ElementTheme.typography.fontBodySmMedium,
-                color = ElementTheme.colors.textSecondary,
-            )
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            threadSummary.latestEvent.dataOrNull()?.let { latestEvent ->
-                val avatarData = AvatarData(
-                    id = latestEvent.senderId.value,
-                    name = latestEvent.senderProfile.getDisplayName(),
-                    url = latestEvent.senderProfile.getAvatarUrl(),
+            numberOfReplies = threadSummary.numberOfReplies,
+            latestSenderAvatar = latestEvent?.let {
+                AvatarData(
+                    id = it.senderId.value,
+                    name = it.senderProfile.getDisplayName(),
+                    url = it.senderProfile.getAvatarUrl(),
                     size = AvatarSize.TimelineThreadLatestEventSender,
                 )
-                Avatar(
-                    avatarData = avatarData,
-                    avatarType = AvatarType.User,
-                )
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Text(
-                    text = latestEvent.senderProfile.getDisambiguatedDisplayName(latestEvent.senderId),
-                    style = ElementTheme.typography.fontBodySmMedium,
-                    color = ElementTheme.colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                Spacer(modifier = Modifier.width(4.dp))
-
-                latestEventText?.let {
-                    Text(
-                        text = it,
-                        style = ElementTheme.typography.fontBodySmRegular,
-                        color = ElementTheme.colors.textSecondary,
-                        overflow = TextOverflow.Ellipsis,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
+            },
+            latestSenderName = latestEvent?.let { it.senderProfile.getDisambiguatedDisplayName(it.senderId) },
+            latestEventText = latestEventText.takeIf { latestEvent != null },
+            onClick = onClick,
+        )
     }
 }
 

@@ -307,9 +307,6 @@ fun MessagesView(
                         state.timelineState.timelineMode is Timeline.Mode.Thread -> {
                             ThreadTopBar(
                                 roomName = state.roomName,
-                                roomAvatarData = state.roomAvatar,
-                                heroes = state.heroes,
-                                isTombstoned = state.isTombstoned,
                                 onBackClick = onBackClick,
                             )
                         }

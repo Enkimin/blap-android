@@ -8,10 +8,13 @@
 
 package io.element.android.features.messages.impl.topbars
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,31 +26,21 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
-import io.element.android.libraries.designsystem.components.avatar.Avatar
-import io.element.android.libraries.designsystem.components.avatar.AvatarData
-import io.element.android.libraries.designsystem.components.avatar.AvatarSize
-import io.element.android.libraries.designsystem.components.avatar.AvatarType
-import io.element.android.libraries.designsystem.components.avatar.anAvatarData
+import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.designsystem.components.button.BackButton
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.preview.ROOM_NAME
 import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
+import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
-import io.element.android.libraries.matrix.ui.components.aMatrixUserList
-import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.ui.strings.CommonStrings
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
 
+// Blap: a thread icon instead of the room avatar, with the room named in an "in …" subtitle, in the skin's own colours.
 @Composable
 internal fun ThreadTopBar(
     roomName: String?,
-    roomAvatarData: AvatarData,
-    heroes: ImmutableList<AvatarData>,
-    isTombstoned: Boolean,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -58,87 +51,77 @@ internal fun ThreadTopBar(
         },
         title = {
             val name = roomName ?: stringResource(CommonStrings.common_no_room_name)
-            val description = stringResource(
-                CommonStrings.a11y_thread_in_room,
-                name,
+            BlapThreadTopBarTitle(
+                title = stringResource(CommonStrings.common_thread),
+                roomName = name,
+                isRoomNamePlaceholder = roomName == null,
+                contentDescription = stringResource(CommonStrings.a11y_thread_in_room, name),
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clearAndSetSemantics {
-                    heading()
-                    contentDescription = description
-                },
-            ) {
-                Avatar(
-                    avatarData = roomAvatarData,
-                    avatarType = AvatarType.Room(
-                        heroes = heroes,
-                        isTombstoned = isTombstoned,
-                    ),
-                )
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp),
-                ) {
-                    Text(
-                        text = stringResource(CommonStrings.common_thread),
-                        style = ElementTheme.typography.fontBodyLgMedium,
-                    )
-                    Text(
-                        text = name,
-                        style = ElementTheme.typography.fontBodySmRegular,
-                        fontStyle = FontStyle.Italic.takeIf { roomName == null },
-                        color = ElementTheme.colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
         }
     )
+}
+
+/** Blap: the title shared by the thread screen and the thread list. */
+@Composable
+internal fun BlapThreadTopBarTitle(
+    title: String,
+    roomName: String,
+    isRoomNamePlaceholder: Boolean,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.clearAndSetSemantics {
+            heading()
+            this.contentDescription = contentDescription
+        },
+    ) {
+        Icon(
+            modifier = Modifier
+                .size(32.dp)
+                .background(ElementTheme.colors.bgSubtleSecondary, RoundedCornerShape(10.dp))
+                .padding(6.dp),
+            imageVector = CompoundIcons.ThreadsSolid(),
+            contentDescription = null,
+            tint = ElementTheme.colors.iconAccentPrimary,
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
+        ) {
+            Text(
+                text = title,
+                style = ElementTheme.typography.fontBodyLgMedium,
+                color = ElementTheme.colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(CommonStrings.blap_thread_in_room, roomName),
+                style = ElementTheme.typography.fontBodySmRegular,
+                fontStyle = FontStyle.Italic.takeIf { isRoomNamePlaceholder },
+                color = ElementTheme.colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
 }
 
 @PreviewsDayNight
 @Composable
 internal fun ThreadTopBarPreview() = ElementPreview {
-    @Composable
-    fun AThreadTopBar(
-        roomName: String? = ROOM_NAME,
-        roomAvatarData: AvatarData = anAvatarData(
-            name = ROOM_NAME,
-            size = AvatarSize.TimelineRoom,
-        ),
-        isTombstoned: Boolean = false,
-        heroes: ImmutableList<AvatarData> = persistentListOf(),
-    ) = ThreadTopBar(
-        roomName = roomName,
-        roomAvatarData = roomAvatarData,
-        isTombstoned = isTombstoned,
-        heroes = heroes,
-        onBackClick = {},
-    )
     Column {
-        AThreadTopBar()
-        HorizontalDivider()
-        AThreadTopBar(
-            heroes = aMatrixUserList().map { it.getAvatarData(AvatarSize.TimelineRoom) }.toImmutableList(),
+        ThreadTopBar(
+            roomName = ROOM_NAME,
+            onBackClick = {},
         )
         HorizontalDivider()
-        AThreadTopBar(
+        ThreadTopBar(
             roomName = null,
-        )
-        HorizontalDivider()
-        AThreadTopBar(
-            roomAvatarData = anAvatarData(
-                name = ROOM_NAME,
-                url = "https://some-avatar.jpg",
-                size = AvatarSize.TimelineRoom,
-            ),
-        )
-        HorizontalDivider()
-        AThreadTopBar(
-            isTombstoned = true,
+            onBackClick = {},
         )
     }
 }

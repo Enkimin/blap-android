@@ -18,5 +18,7 @@ data class ThreadsListState(
     val isRoomTombstoned: Boolean,
     val heroes: ImmutableList<AvatarData>,
     val threads: ImmutableList<ThreadListRowItem>,
+    /** Blap: true until the first page of threads has been asked for and answered, so an empty list is not shown too early. */
+    val isLoading: Boolean,
     val eventSink: (ThreadsListEvent) -> Unit,
 )

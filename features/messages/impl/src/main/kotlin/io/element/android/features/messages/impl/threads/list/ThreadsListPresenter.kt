@@ -11,9 +11,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Inject
 import io.element.android.features.messages.impl.timeline.factories.event.TimelineItemContentFactory
 import io.element.android.features.messages.impl.utils.messagesummary.MessageSummaryFormatter
@@ -42,9 +44,15 @@ class ThreadsListPresenter(
         val coroutineScope = rememberCoroutineScope()
         val threadsListService = room.threadsListService
 
+        // Blap: the list starts empty, so remember whether the first page has come back before calling it empty.
+        var isFirstPageLoaded by remember(threadsListService) { mutableStateOf(false) }
+
         val threads by produceState(initialValue = persistentListOf(), key1 = threadsListService) {
             threadsListService.subscribeToItemUpdates()
-                .onStart { threadsListService.paginate() }
+                .onStart {
+                    threadsListService.paginate()
+                    isFirstPageLoaded = true
+                }
                 .collect { items ->
                     Timber.d("Received thread list update with ${items.size} items")
                     value = items.map { item ->
@@ -117,6 +125,7 @@ class ThreadsListPresenter(
 
         return ThreadsListState(
             threads = threads,
+            isLoading = threads.isEmpty() && (!isFirstPageLoaded || paginationStatus is ThreadListPaginationStatus.Loading),
             roomId = room.roomId,
             roomName = roomInfo.name ?: room.roomId.value,
             roomAvatarUrl = roomInfo.avatarUrl,

@@ -9,6 +9,7 @@ package io.element.android.features.messages.impl.threads.list
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,7 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,14 +33,16 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.features.messages.impl.timeline.components.BlapThreadSummaryPill
+import io.element.android.features.messages.impl.topbars.BlapThreadTopBarTitle
 import io.element.android.libraries.designsystem.atomic.atoms.UnreadIndicatorAtom
+import io.element.android.libraries.designsystem.atomic.molecules.IconTitleSubtitleMolecule
+import io.element.android.libraries.designsystem.components.BigIcon
 import io.element.android.libraries.designsystem.components.avatar.Avatar
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
@@ -47,16 +50,14 @@ import io.element.android.libraries.designsystem.components.avatar.AvatarType
 import io.element.android.libraries.designsystem.components.button.BackButton
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
-import io.element.android.libraries.designsystem.preview.ROOM_NAME
 import io.element.android.libraries.designsystem.preview.USER_NAME_ALICE
-import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
+import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Scaffold
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.designsystem.utils.lazyColumnContentPadding
 import io.element.android.libraries.designsystem.utils.scaffoldScrollableContentInsets
-import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.core.asEventId
@@ -69,8 +70,6 @@ import io.element.android.libraries.matrix.api.timeline.item.event.TextMessageTy
 import io.element.android.libraries.matrix.api.timeline.item.event.getAvatarUrl
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisambiguatedDisplayName
 import io.element.android.libraries.ui.strings.CommonStrings
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 
 @Composable
@@ -85,48 +84,12 @@ fun ThreadsListView(
         topBar = {
             TopAppBar(
                 title = {
-                    val description = stringResource(
-                        CommonStrings.a11y_threads_in_room,
-                        state.roomName,
+                    BlapThreadTopBarTitle(
+                        title = stringResource(CommonStrings.common_threads),
+                        roomName = state.roomName,
+                        isRoomNamePlaceholder = false,
+                        contentDescription = stringResource(CommonStrings.a11y_threads_in_room, state.roomName),
                     )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.clearAndSetSemantics {
-                            heading()
-                            contentDescription = description
-                        },
-                    ) {
-                        Avatar(
-                            avatarData = AvatarData(
-                                id = state.roomId.value,
-                                name = state.roomName,
-                                url = state.roomAvatarUrl,
-                                size = AvatarSize.CurrentUserTopBar,
-                            ),
-                            avatarType = AvatarType.Room(
-                                heroes = state.heroes,
-                                isTombstoned = state.isRoomTombstoned,
-                            ),
-                            contentDescription = null,
-                        )
-                        Column {
-                            Text(
-                                text = stringResource(CommonStrings.common_threads),
-                                style = ElementTheme.typography.fontBodyLgMedium,
-                                color = ElementTheme.colors.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = state.roomName,
-                                style = ElementTheme.typography.fontBodyXsRegular,
-                                color = ElementTheme.colors.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
                 },
                 navigationIcon = {
                     BackButton(onBackClick)
@@ -141,14 +104,31 @@ fun ThreadsListView(
             contentPadding = padding + lazyColumnContentPadding,
             state = lazyListState,
         ) {
-            itemsIndexed(state.threads, key = { _, row -> row.item.threadId }) { index, row ->
+            items(state.threads, key = { row -> row.item.threadId }) { row ->
                 ThreadListItemRow(
                     threadItem = row,
                     onClick = onThreadClick,
                 )
+            }
+        }
 
-                if (index < state.threads.size - 1) {
-                    HorizontalDivider()
+        // Blap: say so when the room has no threads, and show progress while the first page loads.
+        if (state.threads.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(horizontal = 32.dp, vertical = 48.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (state.isLoading) {
+                    CircularProgressIndicator()
+                } else {
+                    IconTitleSubtitleMolecule(
+                        title = stringResource(CommonStrings.blap_threads_empty_title),
+                        subTitle = stringResource(CommonStrings.blap_threads_empty_subtitle),
+                        iconStyle = BigIcon.Style.Default(CompoundIcons.Threads()),
+                    )
                 }
             }
         }
@@ -182,21 +162,22 @@ private fun ScrollHelper(
     }
 }
 
+// Blap: laid out like a room list row (no dividers), with the replies shown in the same pill as under a message in the timeline.
 @Composable
 private fun ThreadListItemRow(
     threadItem: ThreadListRowItem,
     onClick: (ThreadId) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .clickable { onClick(threadItem.item.threadId) }
             .fillMaxWidth()
-            .padding(top = 4.dp, bottom = 8.dp, start = 16.dp, end = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         val rootEvent = threadItem.item.rootEvent
         val senderProfile = rootEvent.senderProfile
         Avatar(
-            modifier = Modifier.align(Alignment.CenterVertically),
             avatarData = AvatarData(
                 id = rootEvent.senderId.value,
                 name = senderProfile.getDisambiguatedDisplayName(rootEvent.senderId),
@@ -216,7 +197,7 @@ private fun ThreadListItemRow(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -235,11 +216,9 @@ private fun ThreadListItemRow(
                 )
             }
 
-            Spacer(modifier = Modifier.height(2.dp))
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -247,95 +226,54 @@ private fun ThreadListItemRow(
                     text = threadItem.rootEventText.orEmpty(),
                     style = ElementTheme.typography.fontBodyMdRegular,
                     color = ElementTheme.colors.textSecondary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    if (hasMentions) {
-                        Icon(
-                            modifier = Modifier.size(14.dp),
-                            imageVector = CompoundIcons.Mention(),
-                            contentDescription = null,
-                            tint = ElementTheme.colors.textActionAccent,
-                        )
-                    }
-
-                    if (hasUnreadNotifications) {
-                        UnreadIndicatorAtom(
-                            dotIndicatorSize = 14.dp,
-                            count = 0,
-                        )
-                    }
-                }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "${threadItem.item.numberOfReplies}",
-                    style = ElementTheme.typography.fontBodySmRegular,
-                    color = ElementTheme.colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                Spacer(modifier = Modifier.width(4.dp))
-
-                Icon(
-                    modifier = Modifier.size(20.dp),
-                    imageVector = CompoundIcons.ThreadsSolid(),
-                    contentDescription = null,
-                    tint = ElementTheme.colors.iconSecondary
-                )
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                threadItem.item.latestEvent?.let { latestEvent ->
-                    Avatar(
-                        avatarData = AvatarData(
-                            id = latestEvent.senderId.value,
-                            name = latestEvent.senderProfile.getDisambiguatedDisplayName(latestEvent.senderId),
-                            url = latestEvent.senderProfile.getAvatarUrl(),
-                            size = AvatarSize.TimelineThreadLatestEventSender,
-                        ),
-                        avatarType = AvatarType.User,
+                if (hasMentions) {
+                    Icon(
+                        modifier = Modifier.size(14.dp),
+                        imageVector = CompoundIcons.Mention(),
                         contentDescription = null,
+                        tint = ElementTheme.colors.textActionAccent,
                     )
+                }
 
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Text(
-                        text = threadItem.latestEventText.orEmpty(),
-                        style = ElementTheme.typography.fontBodySmRegular,
-                        color = ElementTheme.colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                if (hasUnreadNotifications) {
+                    UnreadIndicatorAtom(
+                        dotIndicatorSize = 14.dp,
+                        count = 0,
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            val latestEvent = threadItem.item.latestEvent
+            BlapThreadSummaryPill(
+                numberOfReplies = threadItem.item.numberOfReplies,
+                latestSenderAvatar = latestEvent?.let {
+                    AvatarData(
+                        id = it.senderId.value,
+                        name = it.senderProfile.getDisambiguatedDisplayName(it.senderId),
+                        url = it.senderProfile.getAvatarUrl(),
+                        size = AvatarSize.TimelineThreadLatestEventSender,
+                    )
+                },
+                latestSenderName = latestEvent?.let { it.senderProfile.getDisambiguatedDisplayName(it.senderId) },
+                latestEventText = threadItem.latestEventText.takeIf { latestEvent != null },
+                onClick = null,
+            )
         }
     }
 }
 
 @PreviewsDayNight
 @Composable
-internal fun ThreadsListViewPreview() {
+internal fun ThreadsListViewPreview(@PreviewParameter(ThreadsListStatePreviewParam::class) state: ThreadsListState) {
     ElementPreview {
         ThreadsListView(
-            state = ThreadsListState(
-                roomId = RoomId("!room-id:server"),
-                roomName = ROOM_NAME,
-                roomAvatarUrl = null,
-                heroes = persistentListOf(),
-                threads = List(10) { aThreadListRowItem(threadId = ThreadId("\$thread-$it")) }.toImmutableList(),
-                isRoomTombstoned = false,
-                eventSink = {},
-            ),
+            state = state,
             onThreadClick = {},
             onBackClick = {},
         )
