@@ -37,14 +37,14 @@ import org.gradle.jvm.toolchain.JavaLanguageVersion
  */
 private const val versionMajor = 1
 private const val versionMinor = 2
-private const val versionPatch = 5
+private const val versionPatch = 6
 
 /**
  * Blap: 0 for a full release. For a dev build cut from the dev branch, its number (1..98):
  * the version name becomes e.g. "1.2.5-dev.2", which only apps set to the dev update
  * channel are offered. Set the three numbers above to the release being worked TOWARDS.
  */
-private const val versionDev = 0
+private const val versionDev = 1
 
 // Dev-test suffix for pre-release sideload builds; set to "" for real releases.
 private const val versionSuffix = ""
