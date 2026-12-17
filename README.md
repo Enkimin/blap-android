@@ -14,9 +14,10 @@ homeserver is hardcoded.
 - **Discord-style home**: a server rail showing your top-level spaces, and a chat list grouped
   into collapsible **Text / Voice / Direct Messages** sections. Rooms that live in a server
   stay out of Home.
-- **Arrange it your way**: reorder chats per server from the long-press menu, create your own
-  sections, move chats into them, rename or delete them from the section header, and move
-  sections up or down.
+- **Arrange it your way**: choose "Arrange channels" from a chat's long-press menu or a section
+  header, then drag chats by their handle; the Done button stays at the top while you scroll.
+  Create your own sections, move chats into them, rename or delete them from the section
+  header, and move sections up or down.
 - **In-chat search**: a search icon in every room with **Text / Images / Links** tabs, and
   results that jump straight to the message. The chat-list search also finds messages across
   rooms, using an index kept on your phone.
@@ -35,7 +36,9 @@ homeserver is hardcoded.
   missed.
 - **Voice channels**: rows show who is in the call before you join.
 - **Themes**: the same 12 skins as Blap desktop, six dark and six light.
-- **Small things**: threads on by default, "Mark as read" and "Mark all as read" in the
+- **Threads**: on by default, with the reply summary, thread screen and thread list drawn in
+  your Blap theme.
+- **Small things**: "Mark as read" and "Mark all as read" in the
   long-press menus, proper code blocks you can scroll and copy, and "call started" pings kept
   out of the timeline.
 - **No telemetry**: analytics and crash reporting are not part of the build.
