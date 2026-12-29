@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
 # Please see LICENSE files in the repository root for full details.
 #
-# Publish a signed Blap APK as the release of a tag: on git.utn.lol first, then on GitHub.
+# Publish a signed Blap APK as the release of a tag: on git.utn first, then on GitHub.
 #
 # Usage: tools/release/publish.sh <tag> <signed.apk>
 #   FORGE_TOKEN   Gitea token that may write releases on enki/blap-android
@@ -45,7 +45,7 @@ printf 'header = "Authorization: Bearer %s"\nheader = "Accept: application/vnd.g
 json() { python3 -c 'import json,sys; print(json.dumps(dict(tag_name=sys.argv[1], name=sys.argv[1], body=sys.argv[2], draft=sys.argv[3]=="true", prerelease=sys.argv[4]=="true")))' "$tag" "$notes" "$1" "$pre"; }
 field() { python3 -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"; }
 
-echo "== git.utn.lol"
+echo "== git.utn"
 json false > "$work/release.json"
 id="$(curl -sS --fail-with-body -K "$work/forge.curl" -X POST -H 'Content-Type: application/json' -d @"$work/release.json" "$forge/releases" | field id)"
 curl -sS --fail-with-body --retry 4 --retry-all-errors -o /dev/null -K "$work/forge.curl" -X POST -F "attachment=@$apk" "$forge/releases/$id/assets?name=$name"

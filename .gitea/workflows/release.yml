@@ -42,7 +42,7 @@ jobs:
         working-directory: src
         run: tools/release/blap-sign.sh app/build/outputs/apk/fdroid/release/app-fdroid-universal-release.apk "$PWD/blap-signed.apk"
 
-      - name: Publish on git.utn.lol, then GitHub
+      - name: Publish on git.utn, then GitHub
         working-directory: src
         env:
           FORGE_TOKEN: ${{ secrets.BLAP_FORGE_TOKEN }}

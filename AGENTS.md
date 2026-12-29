@@ -2,7 +2,7 @@
 
 > **Blap: read [CONTRIBUTING.md](./CONTRIBUTING.md) first.** It has the rules for branches, pull requests, versions and
 > builds in this fork, and they override anything below that disagrees. Work on a branch cut from `dev`, open the pull
-> request into `dev` on Gitea (git.utn.lol), and do not change version numbers, create tags or publish anything unless
+> request into `dev` on Gitea (git.utn), and do not change version numbers, create tags or publish anything unless
 > CONTRIBUTING.md says how.
 
 
