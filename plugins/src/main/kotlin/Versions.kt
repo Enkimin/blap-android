@@ -44,7 +44,7 @@ private const val versionPatch = 6
  * the version name becomes e.g. "1.2.5-dev.2", which only apps set to the dev update
  * channel are offered. Set the three numbers above to the release being worked TOWARDS.
  */
-private const val versionDev = 1
+private const val versionDev = 0
 
 // Dev-test suffix for pre-release sideload builds; set to "" for real releases.
 private const val versionSuffix = ""
